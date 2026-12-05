@@ -59,8 +59,8 @@ struct AgentLabel {
 /// list behind "<id>:agents", the ones that need you first, kept current while the launcher is open.
 /// Enter on an agent opens a prompt over the agent's terminal as it is now, which fills the panel: type a message and Enter
 /// sends it to the agent, or with nothing typed, shows the agent in its app. ⌘↩ shows it in its app
-/// from either place; it is in the actions menu, not the footer. Over the terminal preview, close_agent (⌘↩)
-/// closes the agent's pane instead, when the app can. An extension supplies only what differs, as a `Source`.
+/// from either place; it is in the actions menu, not the footer. close_agent (⌘W), on an agent's row or over
+/// its terminal preview, closes the agent's pane, when the app can. An extension supplies only what differs, as a `Source`.
 @MainActor
 final class AgentList<Agent: Sendable> {
     struct Source {
@@ -221,13 +221,15 @@ final class AgentList<Agent: Sendable> {
 
     private func item(_ found: Loaded, _ i: Int) -> PanelItem {
         let agent = found.agents[i], label = found.labels[i]
-        return AgentRows.item(title: label.title, harness: label.app, status: label.status, selfModify: label.selfModify,
-                              finished: label.finished, openInApp: openInApp(agent)) { [unowned self] in
+        var row = AgentRows.item(title: label.title, harness: label.app, status: label.status, selfModify: label.selfModify,
+                                 finished: label.finished, openInApp: openInApp(agent)) { [unowned self] in
             source.opened(agent)
             polling = false
             host.present(messageMode(agent, label), "")
             watchOutput(agent)
         }
+        row.closeAgent = closeAgent(agent)
+        return row
     }
 
     /// Type a message for one agent: the first row sends it, the other shows the agent in its app.
@@ -252,7 +254,7 @@ final class AgentList<Agent: Sendable> {
         }, onClose: { [unowned self] in back() }, showsDetail: true, detailOnly: true)
     }
 
-    /// The close_agent keybind's action over an agent's terminal preview: closes its pane, then goes back.
+    /// The close_agent keybind's action on an agent's row or terminal preview: closes its pane, then goes back.
     private func closeAgent(_ agent: Agent) -> (title: String, run: () -> Void)? {
         guard let close = source.close else { return nil }
         return ("Close in \(source.name)", { [unowned self] in

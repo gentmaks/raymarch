@@ -215,7 +215,7 @@ public struct Config {
     scroll_down = ["ctrl+d"]            # down a third of the rows on screen; in an agent's terminal, forward half of it
     toggle_agents = ["ctrl+a"]          # show or hide coding agents (rex, herdr) in the root search
     open_in_app = ["cmd+return"]        # show the selected agent in rex or herdr
-    close_agent = ["cmd+return"]        # in an agent's terminal preview, close its pane in rex (before open_in_app)
+    close_agent = ["cmd+w"]             # on an agent or in its terminal preview, close its pane in rex
 
     # Global hotkeys for apps (by name) and commands (by id). Set them from the launcher with
     # Actions > Set Hotkey or set_hotkey; Raymarch writes them here.
