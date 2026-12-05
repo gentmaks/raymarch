@@ -132,6 +132,8 @@ public struct Config {
     public var appHotkeys: [String: KeyCombo]
     /// Global hotkeys set for commands, keyed by command id.
     public var commandHotkeys: [String: KeyCombo]
+    /// Hotkeys for commands that work only while the launcher is open, keyed by command id.
+    public var launcherHotkeys: [String: KeyCombo]
     /// Shortcuts that open apps elsewhere (e.g. AeroSpace), shown beside them; keyed by lowercased app name.
     public var appShortcuts: [String: String]
     /// Window manager configs whose app shortcuts are imported for display.
@@ -223,6 +225,10 @@ public struct Config {
     "clipboard:history" = "alt+v"   # an empty string turns a default hotkey off
     "transcribe:record" = "f5"      # hold to record
     "transcribe:paste_last" = "cmd+alt+v"
+
+    # Commands (by id) whose keys work only while the launcher is open, so other apps keep them,
+    # e.g. "raymarch:self_modify" = "cmd+s".
+    [hotkeys.launcher]
 
     # Color picker: "Pick Color" shows a magnifier; clicking copies the color under it.
     # Picked colors are kept in "Color History", in $XDG_DATA_HOME/raymarch/colors.json.
@@ -591,6 +597,7 @@ public struct Config {
         commandSymbols = try stringTable("commands", "symbols")
         appHotkeys = try hotkeys("apps")
         commandHotkeys = try hotkeys("commands")
+        launcherHotkeys = try hotkeys("launcher")
         shortcutImports = try strings("apps", "import")
         var exts: [String: ExtensionSettings] = [:]
         for (id, value) in root["extensions"]?.table ?? [:] {

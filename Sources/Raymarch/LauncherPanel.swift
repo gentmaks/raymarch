@@ -110,6 +110,8 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     /// The toggle_agents keybind: shows or hides coding agents in the root search; returns a footer message.
     var onToggleAgents: () -> String = { "" }
     var hotkeyFor: (HotkeyTarget) -> KeyCombo? = { _ in nil }
+    /// [hotkeys.launcher]: runs the command bound to the keys, if any; returns whether one ran.
+    var onLauncherHotkey: (KeyCombo) -> Bool = { _ in false }
     /// Called with true when recording starts, so global hotkeys can be paused, and false when it ends.
     var onRecording: (Bool) -> Void = { _ in }
 
@@ -1013,6 +1015,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         case .none:
             break
         }
+        if onLauncherHotkey(combo) { return nil }
         if k.actions.contains(combo) {
             guard !results.isEmpty else { return nil }
             overlay = .actions

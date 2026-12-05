@@ -184,6 +184,13 @@ import Testing
         // An empty string turns a default hotkey off.
         #expect(try Config.parse("[hotkeys.commands]\n\"clipboard:history\" = \"\"").commandHotkeys["clipboard:history"] == nil)
     }
+
+    @Test func launcherHotkeys() throws {
+        #expect(Config.standard.launcherHotkeys.isEmpty)
+        let c = try Config.parse("[hotkeys.launcher]\n\"raymarch:self_modify\" = \"cmd+s\"")
+        #expect(c.launcherHotkeys["raymarch:self_modify"]?.modifiers == [.command])
+        #expect(c.commandHotkeys["raymarch:self_modify"] == nil)
+    }
 }
 
 @Suite struct CommandTests {

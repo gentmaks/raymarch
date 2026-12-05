@@ -49,6 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel = LauncherPanel(config: config)
         panel.onSetHotkey = { [unowned self] in setHotkey($1, for: $0) }
         panel.onRemoveHotkey = { [unowned self] in setHotkey(nil, for: $0) }
+        panel.onLauncherHotkey = { [unowned self] combo in
+            guard let id = config.launcherHotkeys.first(where: { $0.value == combo })?.key,
+                  let command = commands.first(where: { $0.id == id }) else { return false }
+            if !command.keepsOpen { panel.dismiss() }
+            recordLaunch("command:" + id)
+            command.run()
+            return true
+        }
         panel.onToggleAgents = { [unowned self] in
             AgentRows.hidden.toggle()
             if panel.mode.name == AgentRows.rootMode { panel.updateResults() }
