@@ -11,13 +11,13 @@ final class TranscribeExtension: LauncherExtension {
     private static let modeName = "transcribe"
 
     private let host: ExtensionHost
-    private var cli = "", placeholder = "", device = ""
+    private var cli = "", placeholder = "", device = "", soundDevice = ""
     private var paste = true, sounds = true, keepOpen = true, caretEffect = true
 
     private enum Recording { case idle, starting, recording, transcribing }
     private var recording = Recording.idle { didSet { updateHalo() } }
-    /// The hexagon around the caret while recording and transcribing (caret_effect).
-    private lazy var halo = CaretHalo()
+    /// The hexagon around the pointer while recording and transcribing (caret_effect).
+    private lazy var halo = CursorHalo()
     /// `raymarch-transcribe serve`, kept running with the models loaded and the microphone set up, so
     /// recording starts as soon as the hotkey goes down. Started when the extension is applied.
     private var server: Process?
@@ -35,6 +35,7 @@ final class TranscribeExtension: LauncherExtension {
         cli = try s.path("cli")
         paste = try s.bool("paste")
         sounds = try s.bool("sounds")
+        soundDevice = try s.string("sound_device")
         keepOpen = try s.bool("keep_open")
         caretEffect = try s.bool("caret_effect")
         updateHalo()
@@ -203,7 +204,10 @@ final class TranscribeExtension: LauncherExtension {
     }
 
     private func play(_ sound: String) {
-        if sounds { NSSound(named: sound)?.play() }
+        guard sounds, let s = NSSound(named: sound)?.copy() as? NSSound else { return }
+        // Only the output: the microphone stays on `device`, so AirPods keep full quality.
+        s.playbackDeviceIdentifier = AudioOutput.uid(matching: soundDevice)
+        s.play()
     }
 
     /// While recording or transcribing, a row at the top of the root search says so; Enter stops.

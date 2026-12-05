@@ -419,8 +419,9 @@ public struct Config {
     cli = ""             # raymarch-transcribe; empty = ~/.local/bin, /opt/homebrew/bin or /usr/local/bin
     paste = true         # paste into the frontmost app; false only copies (pasting needs Accessibility)
     sounds = true        # a sound when recording starts, stops and fails
+    sound_device = "AirPods"  # play the sounds on the first output whose name contains this; "default" or none connected = system output
     keep_open = true     # transcribe:record leaves the launcher open if it shows; false closes it
-    caret_effect = true  # a turning hexagon, drawn by a shader over the screen, around the caret of the focused field while recording and transcribing
+    caret_effect = true  # a turning hexagon, drawn by a shader over the screen, around the mouse pointer while recording and transcribing
     device = "builtin"   # the Mac's own microphone, so AirPods keep full quality; "default" = system input, or part of a device name
     placeholder = "search transcriptions"
 
