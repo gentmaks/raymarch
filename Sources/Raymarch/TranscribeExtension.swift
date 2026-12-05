@@ -67,7 +67,7 @@ final class TranscribeExtension: LauncherExtension {
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    private static let missing = "raymarch-transcribe not found: make install in its project, or set extensions.transcribe.cli"
+    private static let missing = "raymarch-transcribe not found: brew install sylvanfranklin/raymarch/raymarch-transcribe, or set extensions.transcribe.cli"
 
     // MARK: Recording
 
