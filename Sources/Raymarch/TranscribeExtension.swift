@@ -99,7 +99,7 @@ final class TranscribeExtension: LauncherExtension {
         submit = on
         unsentAt = on ? nil : CACurrentMediaTime()
         updateHalo()
-        if on { play("Glass") }   // upgraded to record_send
+        if on { play("Blow") }   // upgraded to record_send
     }
 
     private static var hyperDown: Bool {
