@@ -15,16 +15,25 @@ final class CursorHalo: NSObject, MTKViewDelegate {
     private var pipeline: MTLRenderPipelineState?
     private var queue: MTLCommandQueue?
     private let start = CACurrentMediaTime()
+    /// What show asked for, and what is drawn: the drawn values ease toward the asked ones, so the calm and
+    /// the send hexagon blend into each other.
+    private var busyTarget: Float = 0, sendTarget: Float = 0
     private var busy: Float = 0, send: Float = 0, fade: Float = 0
+    /// Rotation angles, summed frame by frame, so a change of speed does not make the hexagons jump.
+    private var turnA: Float = 0, turnB: Float = 0, turnC: Float = 0
+    private var lastFrame = CACurrentMediaTime()
     private let radius: Float = 22
 
     /// Shows the hexagon at the pointer; it follows the pointer every frame.
     func show(busy: Bool, send: Bool = false) {
-        self.busy = busy ? 1 : 0
-        self.send = send ? 1 : 0
+        busyTarget = busy ? 1 : 0
+        sendTarget = send ? 1 : 0
         guard let window, let view else { if setUp() { show(busy: busy, send: send) }; return }
         guard view.isPaused else { return }
         fade = 0
+        self.busy = busyTarget
+        self.send = sendTarget
+        lastFrame = CACurrentMediaTime()
         follow()
         window.orderFrontRegardless()
         view.isPaused = false
@@ -92,8 +101,18 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         guard let pipeline, let queue, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let buffer = queue.makeCommandBuffer(), let enc = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         follow()
+        let now = CACurrentMediaTime()
+        let dt = Float(min(now - lastFrame, 0.1))
+        lastFrame = now
         fade = min(fade + 1 / 12, 1)
-        var u: [Float] = [Float(CACurrentMediaTime() - start), busy, radius, Float(Self.side), fade, send, 0, 0]
+        let ease = 1 - exp(-dt / 0.15)
+        busy += (busyTarget - busy) * ease
+        send += (sendTarget - send) * ease
+        func mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
+        turnA += dt * mix(mix(0.6, 1.6, busy), mix(3.1, 9.1, busy), send)
+        turnB -= dt * mix(mix(0.4, 1.1, busy), mix(2.1, 6.2, busy), send)
+        turnC += dt * 6
+        var u: [Float] = [Float(now - start), busy, radius, Float(Self.side), fade, send, turnA, turnB, turnC]
         enc.setRenderPipelineState(pipeline)
         enc.setFragmentBytes(&u, length: MemoryLayout<Float>.stride * u.count, index: 0)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -109,7 +128,7 @@ final class CursorHalo: NSObject, MTKViewDelegate {
     using namespace metal;
 
     struct Out { float4 position [[position]]; float2 uv; };
-    struct Uniforms { float time; float busy; float radius; float side; float fade; float send; };
+    struct Uniforms { float time; float busy; float radius; float side; float fade; float send; float turnA; float turnB; float turnC; };
 
     vertex Out halo_vertex(uint id [[vertex_id]]) {
         float2 p = float2((id << 1) & 2, id & 2);
@@ -143,15 +162,15 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         float r = u.radius * pulse;
 
         // Hexagons turning against each other; the inner one smaller and fainter. Slow and calm; send turns them fast.
-        float2 a = rotate(p, t * mix(mix(0.6, 1.6, u.busy), mix(3.1, 9.1, u.busy), s));
-        float2 b = rotate(p, -t * mix(mix(0.4, 1.1, u.busy), mix(2.1, 6.2, u.busy), s));
+        float2 a = rotate(p, u.turnA);
+        float2 b = rotate(p, u.turnB);
         float angle = atan2(a.y, a.x);
         // send: the outline shakes in teeth that run around it.
         float jag = s * 1.6 * sin(angle * 18.0 + t * 30.0);
         float outer = abs(hexagon(a, r + jag)) - mix(1.2, 1.8, s);
         float inner = abs(hexagon(b, r * 0.72)) - 0.7;
-        float2 c = rotate(p, t * 6.0 + 0.5);
-        float third = s > 0.0 ? abs(hexagon(c, r * 1.35)) - 0.8 : 1e3;
+        float2 c = rotate(p, u.turnC + 0.5);
+        float third = s > 0.001 ? abs(hexagon(c, r * 1.35)) - 0.8 : 1e3;
 
         // Blue, light to deep, drifting slowly around the outline; send runs hot, red to orange to magenta.
         float3 cool = mix(float3(0.2, 0.45, 1.0), float3(0.6, 0.88, 1.0), 0.5 + 0.5 * sin(angle * 2.0 + t * 1.2));
@@ -159,7 +178,7 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         hot = mix(hot, float3(1.0, 0.1, 0.5), 0.25 + 0.25 * sin(t * 5.0));
         float3 tint = mix(cool, hot, s);
 
-        float line = smoothstep(1.0, 0.0, outer) + 0.6 * smoothstep(1.0, 0.0, inner) + 0.5 * smoothstep(1.0, 0.0, third);
+        float line = smoothstep(1.0, 0.0, outer) + 0.6 * smoothstep(1.0, 0.0, inner) + 0.5 * s * smoothstep(1.0, 0.0, third);
         float glow = exp(-max(outer, 0.0) * mix(0.22, 0.12, s)) * mix(0.45, 0.8, s) + exp(-max(inner, 0.0) * 0.3) * 0.25;
         // send: shock rings out from the hexagon, fading as they go.
         float k = fract(t * 1.6);
