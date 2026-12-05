@@ -112,7 +112,8 @@ final class CaretHalo: NSObject, MTKViewDelegate {
     // MARK: Caret
 
     /// The caret of the focused field in screen coordinates (origin at the bottom left), from Accessibility:
-    /// the bounds of the selected range, else of the character before it, else a small field's frame.
+    /// the bounds of the selected text, else of the character at or before the caret, else a small field's frame.
+    /// Bounds of an empty range are a last resort: AppKit gives them one line too high.
     private static func caret() -> NSRect? {
         guard AXIsProcessTrusted() else { return nil }
         let system = AXUIElementCreateSystemWide()
@@ -126,14 +127,35 @@ final class CaretHalo: NSObject, MTKViewDelegate {
            let rangeRef, CFGetTypeID(rangeRef) == AXValueGetTypeID() {
             var range = CFRange()
             AXValueGetValue(rangeRef as! AXValue, .cfRange, &range)
-            rect = bounds(field, range)
-            if rect == nil, range.length == 0, range.location > 0, let r = bounds(field, CFRange(location: range.location - 1, length: 1)) {
-                rect = CGRect(x: r.maxX, y: r.minY, width: 0, height: r.height)
-            }
+            rect = range.length > 0 ? bounds(field, range) : caret(field, at: range.location)
         }
         if rect == nil, let f = frame(field), f.height <= 120 { rect = f }
         guard let rect, let primary = NSScreen.screens.first else { return nil }
         return NSRect(x: rect.minX, y: primary.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+    }
+
+    /// A zero-width rect at character index `i`, in Accessibility coordinates (origin at the top left).
+    private static func caret(_ field: AXUIElement, at i: Int) -> CGRect? {
+        if let r = bounds(field, CFRange(location: i, length: 1)) {
+            return CGRect(x: r.minX, y: r.minY, width: 0, height: r.height)
+        }
+        if i > 0, let r = bounds(field, CFRange(location: i - 1, length: 1)) {
+            // After a final newline the caret is at the start of the next line.
+            if text(field, CFRange(location: i - 1, length: 1)) == "\n" {
+                let left = bounds(field, CFRange(location: 0, length: 1))?.minX ?? r.minX
+                return CGRect(x: left, y: r.maxY, width: 0, height: r.height)
+            }
+            return CGRect(x: r.maxX, y: r.minY, width: 0, height: r.height)
+        }
+        return bounds(field, CFRange(location: i, length: 0))
+    }
+
+    private static func text(_ field: AXUIElement, _ range: CFRange) -> String? {
+        var range = range
+        guard let arg = AXValueCreate(.cfRange, &range) else { return nil }
+        var out: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(field, kAXStringForRangeParameterizedAttribute as CFString, arg, &out) == .success else { return nil }
+        return out as? String
     }
 
     private static func bounds(_ field: AXUIElement, _ range: CFRange) -> CGRect? {
