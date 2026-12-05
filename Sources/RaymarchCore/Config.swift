@@ -280,6 +280,7 @@ public struct Config {
     "taildrop:clipboard" = "doc.on.clipboard"
     "airdrop:clipboard" = "doc.on.clipboard"
     "airdrop:send" = "airplayaudio"
+    "airdrop:receive" = "tray.and.arrow.down"
 
     # Extensions: optional features, each under [extensions.<name>] and off unless enabled = true.
     # Their commands are listed with the others as "<extension>:<command>", e.g. "keepassxc:search",
@@ -402,7 +403,9 @@ public struct Config {
 
     # AirDrop: airdrop:clipboard sends the clipboard (copied files as they are, a link as a link, text or
     # an image as a new file); airdrop:send sends the files selected in Finder, or copied files, or ones
-    # picked in an open panel. Either opens the AirDrop window to choose who gets it.
+    # picked in an open panel. Either opens the AirDrop window to choose who gets it. airdrop:receive
+    # sets who can send to this Mac (Everyone, Contacts Only, No One), opens the AirDrop window, and lists
+    # files received with AirDrop, newest first; Enter shows one in Finder.
     [extensions.airdrop]
     enabled = true
 
