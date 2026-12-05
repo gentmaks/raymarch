@@ -361,6 +361,12 @@ import Testing
         #expect(user.appearance.accent.r == 1 && user.commandSymbols["pick_color"] == "🎨")
         #expect(user.commandSymbols["dictionary:search"] == "book")
     }
+
+    @Test func symbolsColorFallsBackToAccent() throws {
+        #expect(Config.standard.appearance.symbols == Config.standard.appearance.accent && Config.standard.liveReload)
+        let user = try Config.parse("live_reload = false\n[appearance]\nsymbols = \"#ffffff\"")
+        #expect(user.appearance.symbols == (try RGBA(hex: "#ffffff")) && !user.liveReload)
+    }
 }
 
 @Suite struct HotkeyWritingTests {

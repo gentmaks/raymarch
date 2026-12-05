@@ -47,8 +47,10 @@ public struct Config {
         public var background: RGBA
         public var foreground: RGBA
         public var dimmed: RGBA
-        /// Color of UI accents; for now the command symbols.
+        /// Color of UI accents: running apps' kind, highlighted messages.
         public var accent: RGBA
+        /// Color of the command symbols; accent unless set.
+        public var symbols: RGBA
         /// Title and spinner of an agent that is working, as Herdr shows one.
         public var working: RGBA
         /// Title and spinner of an agent raymarch:self_modify started, and its row once it finished.
@@ -121,6 +123,8 @@ public struct Config {
     public var hotkey: KeyCombo
     /// Register the installed app as a login item; ignored when not running from an .app bundle.
     public var launchAtLogin: Bool
+    /// Apply changes to the config file as soon as it is saved, also while the launcher is open.
+    public var liveReload: Bool
     public var search: Search
     public var appearance: Appearance
     public var keybinds: Keybinds
@@ -150,6 +154,8 @@ public struct Config {
 
     # Start Raymarch when you log in. Applies to the installed app (make install), not make run.
     launch_at_login = true
+    # Apply changes to this file as soon as it is saved, also while the launcher is open.
+    live_reload = true
 
     [search]
     # Directories scanned for .app bundles. "~" expands to your home directory.
@@ -183,7 +189,8 @@ public struct Config {
     background = "#000000"
     foreground = "#d3c6aa"
     dimmed = "#859289"
-    accent = "#a7c080"   # UI accents, currently the command symbols
+    accent = "#a7c080"   # UI accents: running apps' kind, highlighted messages
+    symbols = ""         # command symbols; empty = accent
     working = "#dbbc7f"  # title and spinner of a coding agent that is working (rex, herdr)
     self_modify = "#d699b6" # the same for an agent raymarch:self_modify started, and its row once it finished
     selection = "#4d4c43"
@@ -251,7 +258,7 @@ public struct Config {
     # Built-in commands are listed in the launcher next to apps. Give each a symbol:
     # an SF Symbol name (e.g. "arrow.clockwise"), "raymarch" for Raymarch's logo ([icon]),
     # or any short text such as an emoji.
-    # Symbols are drawn in appearance.accent. Commands without a symbol show "?".
+    # Symbols are drawn in appearance.symbols. Commands without a symbol show "?".
     # Browse names in the SF Symbols app.
     [commands.symbols]
     pick_color = "eyedropper"
@@ -498,6 +505,9 @@ public struct Config {
 
         hotkey = try KeyCombo(parsing: try get(nil, "hotkey", \.string))
         launchAtLogin = try get(nil, "launch_at_login", \.bool)
+        liveReload = try get(nil, "live_reload", \.bool)
+        let accent = try color("accent")
+        let symbols = try get("appearance", "symbols", \.string)
         search = Search(
             paths: try strings("search", "paths"),
             maxDepth: try get("search", "max_depth", \.int),
@@ -516,7 +526,8 @@ public struct Config {
             background: try color("background"),
             foreground: try color("foreground"),
             dimmed: try color("dimmed"),
-            accent: try color("accent"),
+            accent: accent,
+            symbols: symbols.isEmpty ? accent : try RGBA(hex: symbols),
             working: try color("working"),
             selfModify: try color("self_modify"),
             selection: try color("selection"),

@@ -44,6 +44,7 @@ public struct Setting: Equatable {
     public var isColor: Bool {
         guard let s = value.string else { return false }
         return table == ["icon"] && ["background", "foreground", "accent"].contains(key)
+            || table == ["appearance"] && key == "symbols"
             || s.hasPrefix("#") && (try? RGBA(hex: s)) != nil
     }
 }

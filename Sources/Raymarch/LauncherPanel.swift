@@ -191,6 +191,17 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     func apply(config: Config) {
         baseConfig = config
         build(Self.zoomed(config, by: zoom))
+        if isVisible { refocusAfterBuild() }
+    }
+
+    /// Rebuilding swaps the content view, which drops keyboard focus from the search field.
+    private func refocusAfterBuild() {
+        if selected >= offset + rows.count { offset = selected - rows.count + 1; refresh() }
+        makeFirstResponder(field)
+        if let editor = field.currentEditor() as? NSTextView {
+            editor.insertionPointColor = NSColor(config.appearance.foreground)
+            editor.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
+        }
     }
 
     /// Sizes scaled by the zoom; the window keeps its configured width and height, so more or fewer rows fit.
@@ -209,13 +220,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         zoom = z
         UserDefaults.standard.set(z, forKey: "zoom")
         build(Self.zoomed(baseConfig, by: zoom))
-        if selected >= offset + rows.count { offset = selected - rows.count + 1; refresh() }
-        // Rebuilding swaps the content view, which drops keyboard focus from the search field.
-        makeFirstResponder(field)
-        if let editor = field.currentEditor() as? NSTextView {
-            editor.insertionPointColor = NSColor(config.appearance.foreground)
-            editor.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
-        }
+        refocusAfterBuild()
         showStatus("Zoom \(Int((z * 100).rounded()))%")
     }
 
@@ -815,7 +820,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     private func symbolImage(_ symbol: String) -> CGImage? {
         if let cached = symbolCache[symbol] { return cached }
         let size = Self.iconPoints(config)
-        let color = NSColor(config.appearance.accent)
+        let color = NSColor(config.appearance.symbols)
         let source: NSImage
         if symbol == "raymarch" {
             source = NSImage(cgImage: AppIcon.image(config.icon, pixels: 256), size: NSSize(width: size, height: size))

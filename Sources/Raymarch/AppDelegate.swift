@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let ioQueue = DispatchQueue(label: "raymarch.io", qos: .utility)
     private var configURL: URL?
     private var configModified: Date?
+    /// Watches the config's directory while live_reload is on.
+    private var configWatcher: DirectoryWatcher?
     private var hotKey: HotKey?
     private var panel: LauncherPanel!
     private var apps: [AppEntry] = [] {
@@ -343,6 +345,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AgentRows.typedLast = config.search.agentsLast
         colorPicker.apply(config.colorPicker)
         registerHotKey()
+        watchConfig()
+    }
+
+    /// live_reload: applies the config as soon as it is saved, redrawing the launcher if it is open.
+    /// Watches the directory, since editors often replace the file instead of writing into it.
+    private func watchConfig() {
+        guard config.liveReload, let dir = configURL?.resolvingSymlinksInPath().deletingLastPathComponent().path else {
+            configWatcher = nil
+            return
+        }
+        guard configWatcher?.paths != [dir] else { return }
+        configWatcher = DirectoryWatcher(paths: [dir], latency: 0.1) { [weak self] in
+            guard let self, reloadConfig() else { return }
+            applyConfig()
+            if panel.isVisible { panel.reloadResults() }
+        }
     }
 
     /// Something the apps mode lists: an app or a built-in command.
