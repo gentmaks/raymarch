@@ -57,6 +57,8 @@ public struct Config {
         public var border: RGBA
         public var borderWidth: Double
         public var cornerRadius: Double
+        /// Liquid glass behind the window, tinted with background; NSVisualEffectView blur before macOS 26.
+        public var glass: Bool
         public var showIcons: Bool
         /// The bar along the bottom showing the actions shortcut and messages.
         public var footer: Bool
@@ -186,6 +188,7 @@ public struct Config {
     border = "#343f44"
     border_width = 1
     corner_radius = 12
+    glass = false        # liquid glass behind the window, tinted with background (blur before macOS 26)
     show_icons = true
     footer = true        # bar along the bottom: messages and the actions shortcut
     terminal_fit = true  # agent terminal previews scale text to fill their width, up to font_size; false = fixed small text
@@ -499,6 +502,7 @@ public struct Config {
             border: try color("border"),
             borderWidth: try num("border_width"),
             cornerRadius: try num("corner_radius"),
+            glass: try get("appearance", "glass", \.bool),
             showIcons: try get("appearance", "show_icons", \.bool),
             footer: try get("appearance", "footer", \.bool),
             terminalFit: try get("appearance", "terminal_fit", \.bool),

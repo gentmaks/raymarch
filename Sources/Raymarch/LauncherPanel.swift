@@ -232,6 +232,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         root.layer?.masksToBounds = true
         root.layer?.borderWidth = a.borderWidth
         root.layer?.borderColor = NSColor(a.border).cgColor
+        if a.glass { addGlass(to: root, a) }
 
         field.removeFromSuperview()
         field.isBordered = false
@@ -286,6 +287,30 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         buildMenu(in: root, font: font)
         contentView = root
         refresh()
+    }
+
+    /// Puts liquid glass (an NSVisualEffectView blur before macOS 26) behind every other view of `root`,
+    /// tinted with background at half its alpha, in place of the flat background.
+    private func addGlass(to root: NSView, _ a: Config.Appearance) {
+        let bg = a.background
+        root.layer?.backgroundColor = NSColor.clear.cgColor
+        root.appearance = NSAppearance(named: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 ? .darkAqua : .aqua)
+        let glass: NSView
+        if #available(macOS 26, *) {
+            let g = NSGlassEffectView()
+            g.cornerRadius = a.cornerRadius
+            g.tintColor = NSColor(bg).withAlphaComponent(bg.a * 0.5)
+            glass = g
+        } else {
+            let v = NSVisualEffectView()
+            v.material = .hudWindow
+            v.blendingMode = .behindWindow
+            v.state = .active
+            glass = v
+        }
+        glass.frame = root.bounds
+        glass.autoresizingMask = [.width, .height]
+        root.addSubview(glass, positioned: .below, relativeTo: nil)
     }
 
     /// Height of one line of text in `font`, as a label lays it out.
