@@ -4,6 +4,7 @@ import RaymarchCore
 /// Speech to text with NVIDIA Parakeet, run on device by raymarch-transcribe, a separate tool.
 /// transcribe:record records while its hotkey is held; letting go transcribes, copies the text and pastes
 /// it into the frontmost app. Run from the launcher it starts, and its row at the top stops it.
+/// transcribe:record_send does the same, then presses Return, so the text is sent at once.
 /// transcribe:history lists past transcriptions; transcribe:paste_last pastes the newest one.
 @MainActor
 final class TranscribeExtension: LauncherExtension {
@@ -13,6 +14,8 @@ final class TranscribeExtension: LauncherExtension {
     private let host: ExtensionHost
     private var cli = "", placeholder = "", device = "", soundDevice = ""
     private var paste = true, sounds = true, keepOpen = true, caretEffect = true
+    /// The recording was started by transcribe:record_send: press Return after pasting.
+    private var submit = false
 
     private enum Recording { case idle, starting, recording, transcribing }
     private var recording = Recording.idle { didSet { updateHalo() } }
@@ -55,6 +58,7 @@ final class TranscribeExtension: LauncherExtension {
 
     var commands: [Command] {
         [Command(id: "record", title: "record", keepsOpen: keepOpen, release: { [unowned self] in release() }) { [unowned self] in toggle() },
+         Command(id: "record_send", title: "record_send", keepsOpen: keepOpen, release: { [unowned self] in release() }) { [unowned self] in toggle(submit: true) },
          Command(id: "history", title: "history") { [unowned self] in openHistory() },
          Command(id: "paste_last", title: "paste_last") { [unowned self] in pasteLast() }]
     }
@@ -72,9 +76,9 @@ final class TranscribeExtension: LauncherExtension {
 
     // MARK: Recording
 
-    private func toggle() {
+    private func toggle(submit: Bool = false) {
         switch recording {
-        case .idle: start()
+        case .idle: self.submit = submit; start()
         case .starting, .recording: stop()
         case .transcribing: break
         }
@@ -104,6 +108,18 @@ final class TranscribeExtension: LauncherExtension {
         pb.clearContents()
         pb.setString(text, forType: .string)
         if paste { host.paste() }
+    }
+
+    /// Return after the paste (host.paste sends cmd+v 0.05 s later), with no modifiers even if some are held.
+    private func pressReturn() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            let src = CGEventSource(stateID: .combinedSessionState)
+            for down in [true, false] {
+                let e = CGEvent(keyboardEventSource: src, virtualKey: 36, keyDown: down) // return
+                e?.flags = []
+                e?.post(tap: .cghidEventTap)
+            }
+        }
     }
 
     private func startServer() {
@@ -179,6 +195,7 @@ final class TranscribeExtension: LauncherExtension {
             host.refresh("apps")
             guard let text = e.entry?.text, !text.isEmpty else { NSLog("raymarch: transcribe heard nothing"); return }
             copyAndPaste(text)
+            if submit && paste { pressReturn() }
             if case .loaded = history { history = .loading }
         case "error":
             fail(e.message ?? "transcription failed")

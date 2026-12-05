@@ -273,6 +273,7 @@ public struct Config {
     "keepassxc:search" = "key"
     "spotify:play_pause" = "playpause"
     "transcribe:record" = "mic"
+    "transcribe:record_send" = "return"
     "transcribe:history" = "text.quote"
     "transcribe:paste_last" = "doc.on.clipboard"
     "taildrop:send" = "paperplane"
@@ -412,6 +413,7 @@ public struct Config {
     # Speech to text with NVIDIA Parakeet on device, through raymarch-transcribe (a separate project;
     # make install there). transcribe:record records while its hotkey (F5) is held; letting go
     # transcribes, copies and pastes. From the launcher it starts, and its row at the top stops it.
+    # transcribe:record_send does the same, then presses Return, so the text is sent at once.
     # transcribe:history lists past transcriptions; Enter pastes one. transcribe:paste_last (⌥⌘V)
     # pastes the newest.
     [extensions.transcribe]
