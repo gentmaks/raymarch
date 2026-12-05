@@ -214,8 +214,8 @@ final class TranscribeExtension: LauncherExtension {
     private func updateHalo() {
         guard caretEffect else { halo.hide(); return }
         switch recording {
-        case .starting, .recording: halo.show(busy: false)
-        case .transcribing: halo.show(busy: true)
+        case .starting, .recording: halo.show(busy: false, send: submit)
+        case .transcribing: halo.show(busy: true, send: submit)
         case .idle: halo.hide()
         }
     }

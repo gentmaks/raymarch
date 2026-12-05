@@ -3,6 +3,8 @@ import MetalKit
 
 /// A glowing hexagon, drawn by a Metal shader in a click-through window above everything, that turns
 /// around the mouse pointer while recording and transcribing. `busy` (transcribing) turns it faster and makes it pulse.
+/// `send` (transcribe:record_send, which presses Return) is hotter and harder: red and orange, jagged, a third
+/// hexagon, and shock rings out from the pointer.
 @MainActor
 final class CursorHalo: NSObject, MTKViewDelegate {
     /// The window's side in points; the hexagon and its glow fit inside.
@@ -13,13 +15,14 @@ final class CursorHalo: NSObject, MTKViewDelegate {
     private var pipeline: MTLRenderPipelineState?
     private var queue: MTLCommandQueue?
     private let start = CACurrentMediaTime()
-    private var busy: Float = 0, fade: Float = 0
+    private var busy: Float = 0, send: Float = 0, fade: Float = 0
     private let radius: Float = 22
 
     /// Shows the hexagon at the pointer; it follows the pointer every frame.
-    func show(busy: Bool) {
+    func show(busy: Bool, send: Bool = false) {
         self.busy = busy ? 1 : 0
-        guard let window, let view else { if setUp() { show(busy: busy) }; return }
+        self.send = send ? 1 : 0
+        guard let window, let view else { if setUp() { show(busy: busy, send: send) }; return }
         guard view.isPaused else { return }
         fade = 0
         follow()
@@ -90,7 +93,7 @@ final class CursorHalo: NSObject, MTKViewDelegate {
               let buffer = queue.makeCommandBuffer(), let enc = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         follow()
         fade = min(fade + 1 / 12, 1)
-        var u: [Float] = [Float(CACurrentMediaTime() - start), busy, radius, Float(Self.side), fade, 0, 0, 0]
+        var u: [Float] = [Float(CACurrentMediaTime() - start), busy, radius, Float(Self.side), fade, send, 0, 0]
         enc.setRenderPipelineState(pipeline)
         enc.setFragmentBytes(&u, length: MemoryLayout<Float>.stride * u.count, index: 0)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -106,7 +109,7 @@ final class CursorHalo: NSObject, MTKViewDelegate {
     using namespace metal;
 
     struct Out { float4 position [[position]]; float2 uv; };
-    struct Uniforms { float time; float busy; float radius; float side; float fade; };
+    struct Uniforms { float time; float busy; float radius; float side; float fade; float send; };
 
     vertex Out halo_vertex(uint id [[vertex_id]]) {
         float2 p = float2((id << 1) & 2, id & 2);
@@ -133,24 +136,39 @@ final class CursorHalo: NSObject, MTKViewDelegate {
     fragment float4 halo_fragment(Out in [[stage_in]], constant Uniforms& u [[buffer(0)]]) {
         float2 p = (in.uv - 0.5) * u.side;
         float t = u.time;
-        float pulse = 1.0 + u.busy * 0.08 * sin(t * 9.0);
+        float s = u.send;
+        // send: a harder, faster beat.
+        float beat = mix(0.08 * sin(t * 9.0), 0.16 * pow(abs(sin(t * 7.0)), 6.0), s);
+        float pulse = 1.0 + mix(u.busy, 1.0, s) * beat;
         float r = u.radius * pulse;
 
-        // Two hexagons turning against each other; the inner one smaller and fainter.
-        float2 a = rotate(p, t * mix(1.2, 3.5, u.busy));
-        float2 b = rotate(p, -t * mix(0.8, 2.4, u.busy));
-        float outer = abs(hexagon(a, r)) - 1.2;
-        float inner = abs(hexagon(b, r * 0.72)) - 0.7;
-
-        // Colour runs around the outline and drifts with time.
+        // Hexagons turning against each other; the inner one smaller and fainter. send turns them faster.
+        float speed = mix(1.0, 2.6, s);
+        float2 a = rotate(p, t * mix(1.2, 3.5, u.busy) * speed);
+        float2 b = rotate(p, -t * mix(0.8, 2.4, u.busy) * speed);
         float angle = atan2(a.y, a.x);
-        float3 hue = 0.5 + 0.5 * cos(angle + t * 2.0 + float3(0.0, 2.1, 4.2));
-        float3 tint = mix(hue, float3(0.55, 0.85, 1.0), 0.35);
+        // send: the outline shakes in teeth that run around it.
+        float jag = s * 1.6 * sin(angle * 18.0 + t * 30.0);
+        float outer = abs(hexagon(a, r + jag)) - mix(1.2, 1.8, s);
+        float inner = abs(hexagon(b, r * 0.72)) - 0.7;
+        float2 c = rotate(p, t * 6.0 + 0.5);
+        float third = s > 0.0 ? abs(hexagon(c, r * 1.35)) - 0.8 : 1e3;
 
-        float line = smoothstep(1.0, 0.0, outer) + 0.6 * smoothstep(1.0, 0.0, inner);
-        float glow = exp(-max(outer, 0.0) * 0.18) * 0.55 + exp(-max(inner, 0.0) * 0.3) * 0.25;
+        // Colour runs around the outline and drifts with time; send runs hot, red to orange to magenta.
+        float3 hue = 0.5 + 0.5 * cos(angle + t * 2.0 + float3(0.0, 2.1, 4.2));
+        float3 cool = mix(hue, float3(0.55, 0.85, 1.0), 0.35);
+        float3 hot = mix(float3(1.0, 0.15, 0.05), float3(1.0, 0.6, 0.1), 0.5 + 0.5 * sin(angle * 3.0 + t * 8.0));
+        hot = mix(hot, float3(1.0, 0.1, 0.5), 0.25 + 0.25 * sin(t * 5.0));
+        float3 tint = mix(cool, hot, s);
+
+        float line = smoothstep(1.0, 0.0, outer) + 0.6 * smoothstep(1.0, 0.0, inner) + 0.5 * smoothstep(1.0, 0.0, third);
+        float glow = exp(-max(outer, 0.0) * mix(0.18, 0.12, s)) * mix(0.55, 0.8, s) + exp(-max(inner, 0.0) * 0.3) * 0.25;
+        // send: shock rings out from the hexagon, fading as they go.
+        float k = fract(t * 1.6);
+        float ringR = mix(r, u.side * 0.42, k);
+        float ring = s * smoothstep(2.0, 0.0, abs(hexagon(a, ringR))) * (1.0 - k) * 0.8;
         float edge = smoothstep(u.side * 0.5, u.side * 0.38, length(p));
-        float alpha = clamp(line + glow, 0.0, 1.0) * edge * u.fade;
+        float alpha = clamp(line + glow + ring, 0.0, 1.0) * edge * u.fade;
         return float4(tint * alpha, alpha);
     }
     """
