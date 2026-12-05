@@ -420,7 +420,7 @@ public struct Config {
     [extensions.transcribe]
     enabled = false
     cli = ""             # raymarch-transcribe; empty = ~/.local/bin, /opt/homebrew/bin or /usr/local/bin
-    paste = true         # paste into the frontmost app; false only copies (pasting needs Accessibility)
+    paste = true         # paste into the frontmost app, then restore the clipboard; false only copies (pasting needs Accessibility)
     sounds = true        # a sound when recording starts, stops and fails
     sound_device = "AirPods"  # play the sounds on the first output whose name contains this; "default" or none connected = system output
     keep_open = true     # transcribe:record leaves the launcher open if it shows; false closes it
