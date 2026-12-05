@@ -2,7 +2,7 @@ import AppKit
 import MetalKit
 
 /// A glowing hexagon, drawn by a Metal shader in a click-through window above everything, that turns
-/// around the mouse pointer while recording and transcribing. `busy` (transcribing) turns it faster and makes it pulse.
+/// around the mouse pointer while recording and transcribing: blue and slow. `busy` (transcribing) turns it faster.
 /// `send` (transcribe:record_send, which presses Return) is hotter and harder: red and orange, jagged, a third
 /// hexagon, and shock rings out from the pointer.
 @MainActor
@@ -138,14 +138,13 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         float t = u.time;
         float s = u.send;
         // send: a harder, faster beat.
-        float beat = mix(0.08 * sin(t * 9.0), 0.16 * pow(abs(sin(t * 7.0)), 6.0), s);
+        float beat = mix(0.05 * sin(t * 5.0), 0.16 * pow(abs(sin(t * 7.0)), 6.0), s);
         float pulse = 1.0 + mix(u.busy, 1.0, s) * beat;
         float r = u.radius * pulse;
 
-        // Hexagons turning against each other; the inner one smaller and fainter. send turns them faster.
-        float speed = mix(1.0, 2.6, s);
-        float2 a = rotate(p, t * mix(1.2, 3.5, u.busy) * speed);
-        float2 b = rotate(p, -t * mix(0.8, 2.4, u.busy) * speed);
+        // Hexagons turning against each other; the inner one smaller and fainter. Slow and calm; send turns them fast.
+        float2 a = rotate(p, t * mix(mix(0.6, 1.6, u.busy), mix(3.1, 9.1, u.busy), s));
+        float2 b = rotate(p, -t * mix(mix(0.4, 1.1, u.busy), mix(2.1, 6.2, u.busy), s));
         float angle = atan2(a.y, a.x);
         // send: the outline shakes in teeth that run around it.
         float jag = s * 1.6 * sin(angle * 18.0 + t * 30.0);
@@ -154,15 +153,14 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         float2 c = rotate(p, t * 6.0 + 0.5);
         float third = s > 0.0 ? abs(hexagon(c, r * 1.35)) - 0.8 : 1e3;
 
-        // Colour runs around the outline and drifts with time; send runs hot, red to orange to magenta.
-        float3 hue = 0.5 + 0.5 * cos(angle + t * 2.0 + float3(0.0, 2.1, 4.2));
-        float3 cool = mix(hue, float3(0.55, 0.85, 1.0), 0.35);
+        // Blue, light to deep, drifting slowly around the outline; send runs hot, red to orange to magenta.
+        float3 cool = mix(float3(0.2, 0.45, 1.0), float3(0.6, 0.88, 1.0), 0.5 + 0.5 * sin(angle * 2.0 + t * 1.2));
         float3 hot = mix(float3(1.0, 0.15, 0.05), float3(1.0, 0.6, 0.1), 0.5 + 0.5 * sin(angle * 3.0 + t * 8.0));
         hot = mix(hot, float3(1.0, 0.1, 0.5), 0.25 + 0.25 * sin(t * 5.0));
         float3 tint = mix(cool, hot, s);
 
         float line = smoothstep(1.0, 0.0, outer) + 0.6 * smoothstep(1.0, 0.0, inner) + 0.5 * smoothstep(1.0, 0.0, third);
-        float glow = exp(-max(outer, 0.0) * mix(0.18, 0.12, s)) * mix(0.55, 0.8, s) + exp(-max(inner, 0.0) * 0.3) * 0.25;
+        float glow = exp(-max(outer, 0.0) * mix(0.22, 0.12, s)) * mix(0.45, 0.8, s) + exp(-max(inner, 0.0) * 0.3) * 0.25;
         // send: shock rings out from the hexagon, fading as they go.
         float k = fract(t * 1.6);
         float ringR = mix(r, u.side * 0.42, k);

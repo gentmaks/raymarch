@@ -414,6 +414,7 @@ public struct Config {
     # make install there). transcribe:record records while its hotkey (F5) is held; letting go
     # transcribes, copies and pastes. From the launcher it starts, and its row at the top stops it.
     # transcribe:record_send does the same, then presses Return, so the text is sent at once.
+    # While recording, pressing Hyper (⌃⌥⇧⌘) turns it into record_send; letting go of Hyper turns it back.
     # transcribe:history lists past transcriptions; Enter pastes one. transcribe:paste_last (⌥⌘V)
     # pastes the newest.
     [extensions.transcribe]

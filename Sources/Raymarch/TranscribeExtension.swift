@@ -4,7 +4,8 @@ import RaymarchCore
 /// Speech to text with NVIDIA Parakeet, run on device by raymarch-transcribe, a separate tool.
 /// transcribe:record records while its hotkey is held; letting go transcribes, copies the text and pastes
 /// it into the frontmost app. Run from the launcher it starts, and its row at the top stops it.
-/// transcribe:record_send does the same, then presses Return, so the text is sent at once.
+/// transcribe:record_send does the same, then presses Return, so the text is sent at once. While recording,
+/// pressing Hyper turns it into record_send; letting go turns it back.
 /// transcribe:history lists past transcriptions; transcribe:paste_last pastes the newest one.
 @MainActor
 final class TranscribeExtension: LauncherExtension {
@@ -18,7 +19,11 @@ final class TranscribeExtension: LauncherExtension {
     private var submit = false
 
     private enum Recording { case idle, starting, recording, transcribing }
-    private var recording = Recording.idle { didSet { updateHalo() } }
+    private var recording = Recording.idle { didSet { updateHalo(); watchHyper() } }
+    /// While recording, pressing Hyper (⌃⌥⇧⌘) turns it into record_send and letting go turns it back,
+    /// so Hyper can come after F5. Polled: a held Carbon hotkey sees no modifier changes.
+    private var hyperTimer: Timer?
+    private var hyperHeld = false
     /// The hexagon around the pointer while recording and transcribing (caret_effect).
     private lazy var halo = CursorHalo()
     /// `raymarch-transcribe serve`, kept running with the models loaded and the microphone set up, so
@@ -79,8 +84,38 @@ final class TranscribeExtension: LauncherExtension {
     private func toggle(submit: Bool = false) {
         switch recording {
         case .idle: self.submit = submit; start()
-        case .starting, .recording: stop()
+        // The other of record and record_send while recording: a key repeat after Hyper went down or up.
+        case .starting, .recording: if submit != self.submit { setSubmit(submit) } else { stop() }
         case .transcribing: break
+        }
+    }
+
+    private func setSubmit(_ on: Bool) {
+        guard on != submit else { return }
+        submit = on
+        updateHalo()
+    }
+
+    private static var hyperDown: Bool {
+        NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask).isSuperset(of: [.control, .option, .shift, .command])
+    }
+
+    /// Follows Hyper while recording; only its changes count, so record_send from the launcher stays on.
+    private func watchHyper() {
+        switch recording {
+        case .starting, .recording:
+            guard hyperTimer == nil else { return }
+            hyperHeld = Self.hyperDown
+            hyperTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let down = Self.hyperDown
+                    if down != self.hyperHeld { self.hyperHeld = down; self.setSubmit(down) }
+                }
+            }
+        case .idle, .transcribing:
+            hyperTimer?.invalidate()
+            hyperTimer = nil
         }
     }
 
