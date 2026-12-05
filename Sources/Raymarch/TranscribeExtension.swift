@@ -14,7 +14,7 @@ final class TranscribeExtension: LauncherExtension {
 
     private let host: ExtensionHost
     private var cli = "", placeholder = "", device = "", soundDevice = ""
-    private var paste = true, sounds = true, keepOpen = true, caretEffect = true
+    private var paste = true, sounds = true, keepOpen = true, caretEffect = true, warmMic = true
     /// The recording was started by transcribe:record_send: press Return after pasting.
     private var submit = false
 
@@ -53,9 +53,10 @@ final class TranscribeExtension: LauncherExtension {
         if caretEffect { DispatchQueue.main.async { [weak self] in self?.halo.prepare() } }
         updateHalo()
         device = try s.string("device")
+        warmMic = try s.bool("warm_mic")
         placeholder = try s.string("placeholder")
         if sounds { for name in Self.soundNames { _ = NSSound(named: name) } }   // loaded now, not on the first press
-        if let exe = executable, [exe, "serve", "--device", device] != serverArgs { stopServer() }
+        if let exe = executable, [exe] + serveArgs != serverArgs { stopServer() }
         startServer()
     }
 
@@ -193,7 +194,7 @@ final class TranscribeExtension: LauncherExtension {
         guard server == nil, let exe = executable else { return }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
-        p.arguments = ["serve", "--device", device]
+        p.arguments = serveArgs
         let input = Pipe(), out = Pipe()
         p.standardInput = input
         p.standardOutput = out
@@ -219,8 +220,10 @@ final class TranscribeExtension: LauncherExtension {
         do { try p.run() } catch { NSLog("raymarch: transcribe: could not start \(exe): \(error)"); return }
         server = p
         serverInput = input.fileHandleForWriting
-        serverArgs = [exe, "serve", "--device", device]
+        serverArgs = [exe] + serveArgs
     }
+
+    private var serveArgs: [String] { ["serve", "--device", device] + (warmMic ? ["--warm"] : []) }
 
     private func stopServer() {
         try? serverInput?.close()

@@ -433,6 +433,7 @@ public struct Config {
     keep_open = true     # transcribe:record leaves the launcher open if it shows; false closes it
     caret_effect = true  # a turning hexagon, drawn by a shader over the screen, around the mouse pointer while recording and transcribing
     device = "builtin"   # the Mac's own microphone, so AirPods keep full quality; "default" = system input, or part of a device name
+    warm_mic = true      # keep the microphone on between recordings: recording starts at once, with 0.3 s before the key; macOS shows the microphone in use
     placeholder = "search transcriptions"
 
     # Shortcuts that open apps outside Raymarch are shown next to the app as key caps, so you learn them.
