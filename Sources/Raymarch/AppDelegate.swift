@@ -442,7 +442,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         case .command(let c):
             return PanelItem(title: c.title, iconPath: nil, symbol: config.commandSymbols[c.id] ?? "?",
-                             kind: .command, shortcut: hotkey(for: .command(c.id))?.symbols,
+                             kind: .command,
+                             shortcut: (hotkey(for: .command(c.id)) ?? config.launcherHotkeys[c.id])?.symbols,
                              hotkeyTarget: .command(c.id), keepsOpen: c.keepsOpen) { [unowned self] in
                 recordLaunch(key)
                 c.run()
