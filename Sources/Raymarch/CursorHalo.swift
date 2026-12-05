@@ -24,6 +24,9 @@ final class CursorHalo: NSObject, MTKViewDelegate {
     private var lastFrame = CACurrentMediaTime()
     private let radius: Float = 22
 
+    /// Compiles the shader and makes the window ahead of time, so the first show is not late.
+    func prepare() { if window == nil { _ = setUp() } }
+
     /// Shows the hexagon at the pointer; it follows the pointer every frame.
     func show(busy: Bool, send: Bool = false) {
         busyTarget = busy ? 1 : 0
@@ -74,7 +77,7 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         v.colorPixelFormat = .bgra8Unorm
         v.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         v.layer?.isOpaque = false
-        v.preferredFramesPerSecond = 60
+        v.preferredFramesPerSecond = 120   // the display's maximum, if lower
         v.isPaused = true
         v.delegate = self
         let w = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
@@ -104,7 +107,10 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         let now = CACurrentMediaTime()
         let dt = Float(min(now - lastFrame, 0.1))
         lastFrame = now
-        fade = min(fade + 1 / 12, 1)
+        // In over 0.08 s, snapping in from larger, so it is there the moment the hotkey goes down.
+        fade = min(fade + dt / 0.08, 1)
+        let pop = 1 - fade
+        let scale = 1 + 0.4 * pop * pop * pop
         let ease = 1 - exp(-dt / 0.15)
         busy += (busyTarget - busy) * ease
         send += (sendTarget - send) * ease
@@ -112,7 +118,7 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         turnA += dt * mix(mix(0.6, 1.6, busy), mix(3.1, 9.1, busy), send)
         turnB -= dt * mix(mix(0.4, 1.1, busy), mix(2.1, 6.2, busy), send)
         turnC += dt * 6
-        var u: [Float] = [Float(now - start), busy, radius, Float(Self.side), fade, send, turnA, turnB, turnC]
+        var u: [Float] = [Float(now - start), busy, radius * scale, Float(Self.side), fade, send, turnA, turnB, turnC]
         enc.setRenderPipelineState(pipeline)
         enc.setFragmentBytes(&u, length: MemoryLayout<Float>.stride * u.count, index: 0)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)

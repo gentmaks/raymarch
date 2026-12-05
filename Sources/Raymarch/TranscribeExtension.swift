@@ -50,9 +50,11 @@ final class TranscribeExtension: LauncherExtension {
         soundDevice = try s.string("sound_device")
         keepOpen = try s.bool("keep_open")
         caretEffect = try s.bool("caret_effect")
+        if caretEffect { DispatchQueue.main.async { [weak self] in self?.halo.prepare() } }
         updateHalo()
         device = try s.string("device")
         placeholder = try s.string("placeholder")
+        if sounds { for name in Self.soundNames { _ = NSSound(named: name) } }   // loaded now, not on the first press
         if let exe = executable, [exe, "serve", "--device", device] != serverArgs { stopServer() }
         startServer()
     }
@@ -287,6 +289,8 @@ final class TranscribeExtension: LauncherExtension {
         }
     }
 
+    private static let soundNames = ["Tink", "Pop", "Blow", "Basso"]
+
     private func play(_ sound: String) {
         guard sounds, let s = NSSound(named: sound)?.copy() as? NSSound else { return }
         // Only the output: the microphone stays on `device`, so AirPods keep full quality.
@@ -299,9 +303,8 @@ final class TranscribeExtension: LauncherExtension {
         guard query.isEmpty else { return [] }
         let kind = ItemKind(label: "Transcribe", standalone: true)
         switch recording {
-        case .starting:
-            return [PanelItem(title: "Starting the microphone…", iconPath: nil, kind: kind, keepsOpen: true, busy: true) {}]
-        case .recording:
+        // The microphone is live ~40 ms after start: show recording at once, not a spinner.
+        case .starting, .recording:
             return [PanelItem(title: "Recording… Enter stops and transcribes", iconPath: nil,
                               symbol: host.symbol(Self.qualified("record"), "mic"), kind: kind) { [unowned self] in toggle() }]
         case .transcribing:
