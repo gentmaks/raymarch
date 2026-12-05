@@ -360,6 +360,13 @@ public struct Config {
     # Typed arithmetic such as 2 * (3 + 4) ^ 2 shows its answer as the first row; Enter copies it.
     enabled = true
 
+    # Plain-language answers as the first row; Enter copies the answer. Dates: "3 days from now", "next friday",
+    # "in two weeks", "today + 1 month", "days until christmas", "weeks since jan 1 2026". Units: "5 km to mi",
+    # "350f in c", "2 cups in ml", "1 gb to mb". Currencies: "$100 to eur", "20 euros in yen".
+    [extensions.natural_calc]
+    enabled = false
+    currencies = true    # exchange rates from open.er-api.com (no account), fetched at most twice a day; false = no network
+
     # Homebrew: brew:install and brew:uninstall open the search on "brew install " / "brew uninstall ";
     # type a name and choose the entry to run it in place. brew:upgrade upgrades every outdated formula and cask.
     [extensions.brew]
