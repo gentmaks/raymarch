@@ -122,6 +122,7 @@ final class CaretHalo: NSObject, MTKViewDelegate {
               let ref, CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
         let field = ref as! AXUIElement
         var rect: CGRect?
+        defer { if rect == nil { exposeText(of: field) } }
         var rangeRef: CFTypeRef?
         if AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
            let rangeRef, CFGetTypeID(rangeRef) == AXValueGetTypeID() {
@@ -132,6 +133,35 @@ final class CaretHalo: NSObject, MTKViewDelegate {
         if rect == nil, let f = frame(field), f.height <= 120 { rect = f }
         guard let rect, let primary = NSScreen.screens.first else { return nil }
         return NSRect(x: rect.minX, y: primary.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+    }
+
+    /// Apps asked to build their full Accessibility tree, by process id, and when.
+    private static var exposed: [pid_t: CFTimeInterval] = [:]
+
+    /// Chromium browsers (Helium, Chrome, Arc) and Electron apps build the Accessibility tree of web content,
+    /// and so expose the caret, only when asked. `AXManualAccessibility` asks without side effects;
+    /// `AXEnhancedUserInterface`, set only when that is not enough, can slow window moves in some apps.
+    private static func exposeText(of field: AXUIElement) {
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(field, &pid) == .success, pid != getpid() else { return }
+        let now = CACurrentMediaTime()
+        let app = AXUIElementCreateApplication(pid)
+        switch exposed[pid] {
+        case nil:
+            exposed[pid] = now
+            AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        case let t? where t > 0 && now - t > 0.5:
+            exposed[pid] = 0
+            guard let bundle = NSRunningApplication(processIdentifier: pid)?.bundleURL, isChromium(bundle) else { return }
+            AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        default: break
+        }
+    }
+
+    /// A Chromium or Electron app: it carries "<Product> Framework.framework", as they all do.
+    private static func isChromium(_ bundle: URL) -> Bool {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks").path)) ?? []
+        return names.contains { $0.hasSuffix(" Framework.framework") }
     }
 
     /// A zero-width rect at character index `i`, in Accessibility coordinates (origin at the top left).
