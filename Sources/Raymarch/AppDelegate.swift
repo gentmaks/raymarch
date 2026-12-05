@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { LoginItem.sync(enabled: launchAtLogin) }
         colorPicker.apply(config.colorPicker)
         registerHotKey()
+        watchConfig()
         rescan()
         if CommandLine.arguments.contains("--show") { panel.present(startMode) }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
