@@ -124,13 +124,14 @@ final class RaymarchExtension: LauncherExtension {
         if !s.permissionMode.isEmpty { agent += ["--permission-mode", s.permissionMode] }
         agent += ["--append-system-prompt", context, task]
         Task { [weak self] in
-            let r = await Subprocess.run(rex, ["new", "self-modify", "--cwd", dir, "--interactive", "--"] + agent, errors: true)
+            let r = await Subprocess.run(rex, ["new", "self-modify", "--cwd", dir, "--interactive", "--json", "--"] + agent, errors: true)
             guard let self else { return }
             if r.ok {
-                // Rex prints the new session's ID, which the watch follows.
-                let out = String(decoding: r.data, as: UTF8.self).split(whereSeparator: \.isNewline)
-                if let id = out.last?.trimmingCharacters(in: .whitespaces), !id.isEmpty {
-                    SelfModifyWatch.shared.add(session: id, task: task)
+                // The watch follows the agent's pane, which keeps its ID if its tab moves to another session.
+                let made = try? JSONSerialization.jsonObject(with: r.data) as? [String: Any]
+                let windows = made?["initial_windows"] as? [[String: Any]]
+                if let pane = (windows?.first?["block_ids"] as? [String])?.first {
+                    SelfModifyWatch.shared.add(pane: pane, task: task)
                 }
                 host.root("")
             }
@@ -138,14 +139,16 @@ final class RaymarchExtension: LauncherExtension {
         }
     }
 
-    /// Kills the Rex session of every agent self_modify started, one at a time, since Rex kills none
-    /// of a list when one is gone already.
+    /// Closes the Rex pane of every agent self_modify started (or the session, for ones saved by
+    /// session), one at a time, since Rex closes none of a list when one is gone already.
     private func closeSelfModify() {
-        let sessions = SelfModifyWatch.shared.closeAll()
-        guard !sessions.isEmpty, let rex = RexExtension.findCLI(selfModify.rex) else { return }
+        let panes = SelfModifyWatch.shared.closeAll()
+        guard !panes.isEmpty, let rex = RexExtension.findCLI(selfModify.rex) else { return }
         Task {
-            for id in sessions {
-                let r = await Subprocess.run(rex, ["session", "kill", id], errors: true)
+            for id in panes {
+                // A full block ID names its session too.
+                let args = id.hasPrefix("session:") ? ["session", "kill", id] : ["block", "close", "-s", id, id]
+                let r = await Subprocess.run(rex, args, errors: true)
                 if !r.ok { NSLog("raymarch: close_self_modify \(id): " + String(decoding: r.data, as: UTF8.self)) }
             }
         }

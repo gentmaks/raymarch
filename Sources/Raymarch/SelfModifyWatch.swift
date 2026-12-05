@@ -15,8 +15,8 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
         .flatMap { try? JSONDecoder().decode(SelfModifyRuns.self, from: $0) } ?? SelfModifyRuns()
     var notify = true
     var opensAgent = true
-    /// The work of reading the agents in some sessions; set by the rex extension while it is on.
-    var fetch: ((Set<String>) -> (@Sendable () async -> [RexAgents.Agent]?)?)? { didSet { watch() } }
+    /// The work of reading every agent; set by the rex extension while it is on.
+    var fetch: (() -> (@Sendable () async -> [RexAgents.Agent]?)?)? { didSet { watch() } }
     /// Opens the launcher, for a click on the notification.
     var show: () -> Void = {}
     /// Brings Rex forward on an agent's pane; set by the rex extension.
@@ -31,8 +31,8 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
         if canNotify { UNUserNotificationCenter.current().delegate = self }
     }
 
-    func add(session: String, task: String) {
-        runs.add(session: session, task: task)
+    func add(pane: String, task: String) {
+        runs.add(pane: pane, task: task)
         save()
         if notify && canNotify {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, error in
@@ -43,18 +43,18 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// You opened the agent: a finished one is done with.
-    func opened(_ session: String) {
-        guard runs.run(session)?.finished == true else { return }
-        runs.remove(session)
+    func opened(_ pane: String) {
+        guard runs.run(pane)?.finished == true else { return }
+        runs.remove(pane)
         save()
     }
 
-    /// Forgets every agent started; returns their sessions, to be closed.
+    /// Forgets every agent started; returns their panes, to be closed.
     func closeAll() -> [String] {
-        let sessions = runs.closeAll()
+        let panes = runs.closeAll()
         save()
-        if canNotify { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: sessions.map { "self-modify-" + $0 }) }
-        return sessions
+        if canNotify { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: panes.map { "self-modify-" + $0 }) }
+        return panes
     }
 
     private func save() {
@@ -66,19 +66,15 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
         polling = true
         Task {
             while true {
-                let sessions = runs.watching
-                guard !sessions.isEmpty, let work = fetch?(sessions) else { polling = false; return }
+                let panes = runs.watching
+                guard !panes.isEmpty, let work = fetch?() else { polling = false; return }
                 if let agents = await work() {
-                    // Of several agents in a session, the one that needs you or works counts.
                     var found: [String: RexAgents.Agent] = [:]
-                    for a in agents where sessions.contains(a.terminal.sessionID) {
-                        if let s = found[a.terminal.sessionID], RexAgents.rank(s.state) <= RexAgents.rank(a.state) { continue }
-                        found[a.terminal.sessionID] = a
-                    }
+                    for a in agents where panes.contains(a.terminal.blockID) { found[a.terminal.blockID] = a }
                     let before = runs
                     let done = runs.update(found.mapValues(\.state))
                     if runs != before { save() }
-                    for r in done { post(r, found[r.session]) }
+                    for r in done { post(r, found[r.pane]) }
                 }
                 try? await Task.sleep(for: .seconds(3))
             }
@@ -97,8 +93,8 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
         content.body = n.body
         content.sound = .default
         content.threadIdentifier = "self-modify"
-        content.userInfo = ["session": run.session]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "self-modify-" + run.session,
+        content.userInfo = ["pane": run.pane]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "self-modify-" + run.pane,
                                                                      content: content, trigger: nil)) { error in
             if let error { NSLog("raymarch: notification: \(error)") }
         }
@@ -106,17 +102,17 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
-        let session = response.notification.request.content.userInfo["session"] as? String
-        Task { @MainActor in await SelfModifyWatch.shared.clicked(session) }
+        let pane = response.notification.request.content.userInfo["pane"] as? String
+        Task { @MainActor in await SelfModifyWatch.shared.clicked(pane) }
         done()
     }
 
     /// Shows the agent the notification was about, or the launcher when it can't be found.
-    private func clicked(_ session: String?) async {
-        if opensAgent, let session, let showAgent, let work = fetch?([session]),
-           let agent = await work()?.first(where: { $0.terminal.sessionID == session }) {
+    private func clicked(_ pane: String?) async {
+        if opensAgent, let pane, let showAgent, let work = fetch?(),
+           let agent = await work()?.first(where: { $0.terminal.blockID == pane }) {
             showAgent(agent)
-            opened(session)
+            opened(pane)
         } else {
             show()
         }

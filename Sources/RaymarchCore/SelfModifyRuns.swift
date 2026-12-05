@@ -1,10 +1,12 @@
 import Foundation
 
-/// The agents raymarch:self_modify started, by their Rex session: followed while they work, then kept
-/// as finished until you open one. Codable, since the agent restarts Raymarch and the list must outlive it.
+/// The agents raymarch:self_modify started, by their Rex pane (block ID): followed while they work, then
+/// kept as finished until you open one. By pane, not session, since a pane keeps its ID when its tab moves
+/// to another session. Codable, since the agent restarts Raymarch and the list must outlive it.
 public struct SelfModifyRuns: Codable, Equatable, Sendable {
     public struct Run: Codable, Equatable, Sendable {
-        public let session: String
+        /// The agent's pane, a Rex block ID; a session ID in runs saved before panes were kept.
+        public let pane: String
         /// The change asked for.
         public let task: String
         /// It was seen at work; only after that does an idle agent count as finished.
@@ -12,38 +14,41 @@ public struct SelfModifyRuns: Codable, Equatable, Sendable {
         public var finished = false
         /// When it was started; nil for runs saved before this was kept.
         public var since: Date? = nil
+
+        // Saved under their old names, so lists from before keep loading.
+        private enum CodingKeys: String, CodingKey { case pane = "session", task, started, finished, since }
     }
 
     public private(set) var runs: [Run] = []
-    /// Every session started and not closed with `closeAll`, kept after its run is opened or dropped.
-    public private(set) var sessions: [String] = []
+    /// Every pane started and not closed with `closeAll`, kept after its run is opened or dropped.
+    public private(set) var panes: [String] = []
 
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case runs, sessions }
+    private enum CodingKeys: String, CodingKey { case runs, panes = "sessions" }
 
-    /// Lists saved before `sessions` existed take it from their runs.
+    /// Lists saved before `panes` existed take it from their runs.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         runs = try c.decode([Run].self, forKey: .runs)
-        sessions = try c.decodeIfPresent([String].self, forKey: .sessions) ?? runs.map(\.session)
+        panes = try c.decodeIfPresent([String].self, forKey: .panes) ?? runs.map(\.pane)
     }
 
-    public mutating func add(session: String, task: String, now: Date = Date()) {
-        runs.removeAll { $0.session == session }
-        runs.append(Run(session: session, task: task, since: now))
-        if !sessions.contains(session) { sessions.append(session) }
+    public mutating func add(pane: String, task: String, now: Date = Date()) {
+        runs.removeAll { $0.pane == pane }
+        runs.append(Run(pane: pane, task: task, since: now))
+        if !panes.contains(pane) { panes.append(pane) }
     }
 
-    /// Forgets every run and session; returns the sessions, to be closed.
+    /// Forgets every run and pane; returns the panes, to be closed.
     public mutating func closeAll() -> [String] {
-        defer { runs = []; sessions = [] }
-        return sessions
+        defer { runs = []; panes = [] }
+        return panes
     }
 
-    public mutating func remove(_ session: String) { runs.removeAll { $0.session == session } }
+    public mutating func remove(_ pane: String) { runs.removeAll { $0.pane == pane } }
 
-    public func run(_ session: String) -> Run? { runs.first { $0.session == session } }
+    public func run(_ pane: String) -> Run? { runs.first { $0.pane == pane } }
 
     /// The notification for a finished run: marked as a self-modify run, whether it finished or failed
     /// (Rex's `error` state) and the agent's title (its terminal's title, `doing`, else its Rex session's
@@ -72,18 +77,18 @@ public struct SelfModifyRuns: Codable, Equatable, Sendable {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    /// The sessions of the runs not finished yet.
-    public var watching: Set<String> { Set(runs.filter { !$0.finished }.map(\.session)) }
+    /// The panes of the runs not finished yet.
+    public var watching: Set<String> { Set(runs.filter { !$0.finished }.map(\.pane)) }
 
-    /// Takes the state of the agent in each watched session, as `RexAgents.Agent.state`; a session
+    /// Takes the state of the agent in each watched pane, as `RexAgents.Agent.state`; a pane
     /// missing from `states` has no agent any more. Returns the runs that finished with this update.
-    /// A run whose agent is gone after it started is dropped: its session was closed.
+    /// A run whose agent is gone after it started is dropped: its pane was closed.
     public mutating func update(_ states: [String: String]) -> [Run] {
         var done: [Run] = []
         runs = runs.compactMap { r in
             guard !r.finished else { return r }
             var r = r
-            switch states[r.session] {
+            switch states[r.pane] {
             case nil:
                 return r.started ? nil : r
             case "working", "running", "blocked":
