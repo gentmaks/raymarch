@@ -82,6 +82,8 @@ public struct Config {
         public var previous: [KeyCombo]
         public var launch: [KeyCombo]
         public var close: [KeyCombo]
+        /// Clear the search text typed since the launcher opened; with none, the key does its other action.
+        public var clear: [KeyCombo]
         /// Open the actions menu for the selected item.
         public var actions: [KeyCombo]
         /// Skip the menu and record a hotkey for the selected item.
@@ -232,6 +234,9 @@ public struct Config {
     previous = ["up", "ctrl+p", "shift+tab"]
     launch = ["return"]
     close = ["escape"]
+    # Clear the search text. The key only clears text typed or changed since the launcher opened; with
+    # none it does its other action, so clear = ["escape"] clears first and closes (or goes back) second.
+    clear = []
     actions = ["cmd+k"]      # menu of actions for the selected item
     set_hotkey = ["cmd+b"]   # record a global hotkey for the selected item, skipping the menu
     quit = ["cmd+q"]         # quit the selected app if it is running
@@ -603,6 +608,7 @@ public struct Config {
             previous: try combos("previous"),
             launch: try combos("launch"),
             close: try combos("close"),
+            clear: try combos("clear"),
             actions: try combos("actions"),
             setHotkey: try combos("set_hotkey"),
             quit: try combos("quit"),

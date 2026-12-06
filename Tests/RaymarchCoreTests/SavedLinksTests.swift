@@ -86,6 +86,11 @@ import Testing
         #expect(try !Config.parse("[search]\nlink_aliases = false").search.linkAliases)
     }
 
+    @Test func clearKeybind() throws {
+        #expect(Config.standard.keybinds.clear.isEmpty)
+        #expect(try Config.parse("[keybinds]\nclear = [\"escape\"]").keybinds.clear == [try KeyCombo(parsing: "escape")])
+    }
+
     @Test func saveLinkKeybind() throws {
         #expect(Config.standard.keybinds.saveLink == [try KeyCombo(parsing: "cmd+d")])
     }
