@@ -72,7 +72,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     private var results = PanelResults.empty
     /// The search text as last searched for. Asking the field for it makes it check with its editor each
     /// time, so everything but the search itself reads this.
-    private var query = ""
+    private(set) var query = ""
     private var selected = 0
     /// Index of the first result shown; the visible rows are a window onto `results`.
     private var offset = 0

@@ -237,7 +237,8 @@ public struct Config {
     "transcribe:paste_last" = "cmd+alt+v"
 
     # Commands (by id) whose keys work only while the launcher is open, so other apps keep them,
-    # e.g. "raymarch:self_modify" = "cmd+s".
+    # e.g. "raymarch:self_modify" = "cmd+s". With text typed, self_modify's and home_agent's keys start
+    # the agent on that text at once.
     [hotkeys.launcher]
 
     # Color picker: "Pick Color" shows a magnifier; clicking copies the color under it.

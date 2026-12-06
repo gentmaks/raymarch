@@ -54,9 +54,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.onLauncherHotkey = { [unowned self] combo in
             guard let id = config.launcherHotkeys.first(where: { $0.value == combo })?.key,
                   let command = commands.first(where: { $0.id == id }) else { return false }
+            let typed = panel.query.trimmingCharacters(in: .whitespacesAndNewlines)
             if !command.keepsOpen { panel.dismiss() }
             recordLaunch("command:" + id)
-            command.run()
+            if let withText = command.withText, !typed.isEmpty { withText(typed) } else { command.run() }
             return true
         }
         panel.onToggleAgents = { [unowned self] in

@@ -12,7 +12,8 @@ import RaymarchCore
 /// shows in the self_modify color, and `SelfModifyWatch` tells you when it finished.
 /// raymarch:close_self_modify ends the Rex sessions of every agent raymarch:self_modify started.
 /// raymarch:home_agent does the same with any task, in the home directory (home_agent_dir), with the
-/// self_modify_* agent settings and home_agent_context.
+/// self_modify_* agent settings and home_agent_context. Their launcher hotkeys, pressed with text
+/// typed, start the agent on that text at once.
 @MainActor
 final class RaymarchExtension: LauncherExtension {
     static let id = "raymarch"
@@ -68,11 +69,13 @@ final class RaymarchExtension: LauncherExtension {
     }
 
     var commands: [Command] {
-        var all = [Command(id: "self_modify", title: "self_modify", keepsOpen: true) { [unowned self] in
+        var all = [Command(id: "self_modify", title: "self_modify", keepsOpen: true,
+                           withText: { [unowned self] in startSelfModify($0) }) { [unowned self] in
             selfModifyError = nil
             host.present(selfModifyMode, "")
          },
-         Command(id: "home_agent", title: "home_agent", keepsOpen: true) { [unowned self] in
+         Command(id: "home_agent", title: "home_agent", keepsOpen: true,
+                 withText: { [unowned self] in startHomeAgent($0) }) { [unowned self] in
             homeError = nil
             host.present(homeMode, "")
          },

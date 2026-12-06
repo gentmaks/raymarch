@@ -10,6 +10,8 @@ struct Command {
     var keepsOpen = false
     /// Runs when a hotkey that ran the command is let go, for commands that act while a key is held.
     var release: (() -> Void)? = nil
+    /// Run instead of `run` by a launcher hotkey while text is typed, with that text.
+    var withText: ((String) -> Void)? = nil
     let run: () -> Void
 }
 
