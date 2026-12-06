@@ -6,6 +6,8 @@ final class Keycaps {
     let font: NSFont
     let textColor: NSColor
     let borderColor: NSColor
+    /// Color of the Hyper symbol.
+    let hyperColor: NSColor
     let capHeight: CGFloat
 
     private let gap: CGFloat = 4, inset: CGFloat = 5, minWidth: CGFloat = 18
@@ -23,27 +25,28 @@ final class Keycaps {
     }
     private var caps: [String: Cap] = [:]
 
-    init(font: NSFont, textColor: NSColor, borderColor: NSColor) {
+    init(font: NSFont, textColor: NSColor, borderColor: NSColor, hyperColor: NSColor? = nil) {
         self.font = font
         self.textColor = textColor
+        self.hyperColor = hyperColor ?? textColor
         self.borderColor = borderColor
         capHeight = ceil(font.ascender - font.descender) + 4
         attributes = [kCTFontAttributeName as String: font,
                       kCTForegroundColorAttributeName as String: textColor.cgColor] as CFDictionary
     }
 
-    /// Keys drawn as an SF Symbol instead of text: Hyper (⌃⌥⇧⌘) is a filled diamond, and shift uses
+    /// Keys drawn as an SF Symbol instead of text: Hyper (⌃⌥⇧⌘) is a small outlined diamond in the accent color, and shift uses
     /// the SF shift arrow, since the font's ⇧ glyph is hard to read; it is scaled down to sit beside letters.
     private func symbol(for key: String) -> NSImage? {
-        let name: String, scale: CGFloat, weight: NSFont.Weight
+        let name: String, scale: CGFloat, weight: NSFont.Weight, color: NSColor
         switch key.lowercased() {
-        case "hyper": (name, scale, weight) = ("diamond.fill", 0.85, .regular)
-        case "⇧": (name, scale, weight) = ("shift", 0.7, .medium)
+        case "hyper": (name, scale, weight, color) = ("diamond", 0.72, .semibold, hyperColor)
+        case "⇧": (name, scale, weight, color) = ("shift", 0.7, .medium, textColor)
         default: return nil
         }
         return NSImage(systemSymbolName: name, accessibilityDescription: key)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: font.pointSize * scale, weight: weight)
-                .applying(NSImage.SymbolConfiguration(paletteColors: [textColor])))
+                .applying(NSImage.SymbolConfiguration(paletteColors: [color])))
     }
 
     /// The bounds of the image's visible pixels, in its own points (y up); the whole image if it has none.
@@ -131,11 +134,13 @@ final class KeycapsView: NSView {
     var font = NSFont.systemFont(ofSize: 11) { didSet { restyle() } }
     var textColor = NSColor.labelColor { didSet { restyle() } }
     var borderColor = NSColor.separatorColor { didSet { restyle() } }
+    /// Color of the Hyper symbol; textColor if nil.
+    var hyperColor: NSColor? { didSet { restyle() } }
 
     private var made: Keycaps?
     private var caps: Keycaps {
         if let made { return made }
-        let caps = Keycaps(font: font, textColor: textColor, borderColor: borderColor)
+        let caps = Keycaps(font: font, textColor: textColor, borderColor: borderColor, hyperColor: hyperColor)
         made = caps
         return caps
     }

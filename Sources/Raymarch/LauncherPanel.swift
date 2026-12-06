@@ -347,12 +347,14 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         actionsKeys.font = smallFont(0.7)
         actionsKeys.textColor = NSColor(a.foreground)
         actionsKeys.borderColor = NSColor(a.dimmed)
+        actionsKeys.hyperColor = NSColor(a.accent)
         actionsKeys.keys = config.keybinds.actions.first?.symbols ?? []
         backLabel.font = smallFont(0.8)
         backLabel.textColor = NSColor(a.dimmed)
         backKeys.font = smallFont(0.7)
         backKeys.textColor = NSColor(a.dimmed)
         backKeys.borderColor = NSColor(a.dimmed)
+        backKeys.hyperColor = NSColor(a.accent)
         backKeys.keys = config.keybinds.close.first?.symbols ?? ["esc"]
         for v in [footerLine, status, actionsLabel, actionsKeys, backKeys, backLabel] { footer.addSubview(v) }
         footer.isHidden = !a.footer
@@ -378,6 +380,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             row.shortcut.font = smallFont(0.7)
             row.shortcut.textColor = NSColor(a.foreground)
             row.shortcut.borderColor = NSColor(a.dimmed)
+            row.shortcut.hyperColor = NSColor(a.accent)
             row.addSubview(row.label)
             row.addSubview(row.shortcut)
             actionsMenuView.addSubview(row)
@@ -452,6 +455,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
                 caps.font = actionsKeys.font
                 caps.textColor = actionsKeys.textColor
                 caps.borderColor = actionsKeys.borderColor
+                caps.hyperColor = actionsKeys.hyperColor
                 caps.keys = entry.keys
                 label.isHidden = true
                 caps.isHidden = true
