@@ -462,13 +462,10 @@ public struct Config {
     device = "builtin"   # the Mac's own microphone, so AirPods keep full quality; "default" = system input, or part of a device name
     warm_mic = true      # keep the microphone on between recordings: recording starts at once, with 0.3 s before the key; macOS shows the microphone in use
     placeholder = "search transcriptions"
-    # Spellings fixed in every transcription. vocabulary: kept as written, matched in any case, with or
-    # without spaces or hyphens ("ray march" → "Raymarch"). replacements: the right spelling, then
-    # what the model writes instead.
-    vocabulary = []      # e.g. ["Raymarch", "FluidAudio", "TOML"]
-
-    [extensions.transcribe.replacements]
-    # Sylvan = ["silvan", "sylvain"]
+    # Words the transcription bends toward: names and terms it would mishear. A second model listens for
+    # each one and fixes what sounds like it ("Telphibious" → "Talthybius"), then case, spaces and hyphens
+    # ("stormy seas" → "StormySeas"). Real words that sound alike can be pulled too ("herder" → "Herdr").
+    vocabulary = []      # e.g. ["Raymarch", "Talthybius", "Typst"]
 
     # Shortcuts that open apps outside Raymarch are shown next to the app as key caps, so you learn them.
     # They are reminders only: Raymarch never registers them.
