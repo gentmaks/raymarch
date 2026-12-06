@@ -475,6 +475,7 @@ public struct Config {
     # each one and fixes what sounds like it ("Telphibious" → "Talthybius"), then case, spaces and hyphens
     # ("stormy seas" → "StormySeas"). Real words that sound alike can be pulled too ("herder" → "Herdr").
     vocabulary = []      # e.g. ["Raymarch", "Talthybius", "Typst"]
+    remove_fillers = true  # remove um, uh, er, ah, hmm and mm, with their comma or full stop; false keeps them
 
     # Shortcuts that open apps outside Raymarch are shown next to the app as key caps, so you learn them.
     # They are reminders only: Raymarch never registers them.

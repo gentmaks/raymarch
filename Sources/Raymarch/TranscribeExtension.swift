@@ -17,6 +17,9 @@ final class TranscribeExtension: LauncherExtension {
     private var paste = true, sounds = true, keepOpen = true, caretEffect = true, warmMic = true
     /// vocabulary as raymarch-transcribe takes it: {"words":[…]}.
     private var vocabulary = ""
+    /// remove_fillers, and what the running server has: raymarch-transcribe removes fillers unless told
+    /// to keep them, so nothing is sent while both are true (an older raymarch-transcribe has no such line).
+    private var removeFillers = true, serverRemovesFillers = true
     /// The recording was started by transcribe:record_send: press Return after pasting.
     private var submit = false
 
@@ -63,13 +66,20 @@ final class TranscribeExtension: LauncherExtension {
             .map { String(decoding: $0, as: UTF8.self) } ?? ""
         let vocabularyChanged = json != vocabulary
         vocabulary = json
+        removeFillers = try s.bool("remove_fillers")
         if sounds { for name in Self.soundNames { _ = NSSound(named: name) } }   // loaded now, not on the first press
         if let exe = executable, [exe] + serveArgs != serverArgs { stopServer() }
         if server != nil, vocabularyChanged { sendVocabulary() }   // no restart: the models stay loaded
+        sendFillers()
         startServer()
     }
 
     private func sendVocabulary() { _ = send("vocabulary " + vocabulary) }
+
+    private func sendFillers() {
+        guard server != nil, removeFillers != serverRemovesFillers else { return }
+        if send("fillers " + (removeFillers ? "remove" : "keep")) { serverRemovesFillers = removeFillers }
+    }
 
     func disable() {
         stopServer()
@@ -233,6 +243,8 @@ final class TranscribeExtension: LauncherExtension {
         serverInput = input.fileHandleForWriting
         serverArgs = [exe] + serveArgs
         sendVocabulary()
+        serverRemovesFillers = true
+        sendFillers()
     }
 
     private var serveArgs: [String] { ["serve", "--device", device] + (warmMic ? ["--warm"] : []) }
