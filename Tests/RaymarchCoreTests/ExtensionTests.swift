@@ -16,6 +16,8 @@ import Testing
         #expect(try c.extensions["files"]?.strings("exclude") == ["Library", "node_modules"])
         #expect(try c.extensions["keepassxc"]?.int("clear_after") == 30)
         #expect(c.commandSymbols["keepassxc:search"] == "key")
+        #expect(c.extensions["pdf"]?.enabled == false)
+        #expect(try c.extensions["pdf"]?.string("app") == "Preview")
     }
 
     @Test func userTablesMergeOverDefaults() throws {

@@ -302,13 +302,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RaymarchExtension(host: extensionHost) { [unowned self] in reloadNow() },
         clipboard, CalculatorExtension(host: extensionHost), NaturalCalcExtension(host: extensionHost), BrewExtension(host: extensionHost), ScreenshotExtension(),
         DictionaryExtension(host: extensionHost) { [unowned self] in panel.isVisible },
-        KeePassXCExtension(host: extensionHost), SpotifyExtension(), FilesExtension(host: extensionHost),
+        KeePassXCExtension(host: extensionHost), SpotifyExtension(),
+        pdf, FilesExtension(host: extensionHost) { [unowned self] in pdf.open($0) },
         RexExtension(host: extensionHost), TaildropExtension(host: extensionHost),
         AirDropExtension(host: extensionHost), HerdrExtension(host: extensionHost), TranscribeExtension(host: extensionHost),
         SystemSettingsExtension(host: extensionHost),
     ]
     /// Kept by name for --bench and --clipboard.
     private lazy var clipboard = ClipboardExtension(host: extensionHost)
+    /// Kept by name: the files extension opens PDFs through it.
+    private lazy var pdf = PDFExtension(host: extensionHost)
     private lazy var extensionHost: ExtensionHost = {
         ExtensionHost(
             present: { [unowned self] mode, query in toggle(mode, named: mode.name, query: query) },

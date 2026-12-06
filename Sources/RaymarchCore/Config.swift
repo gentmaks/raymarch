@@ -294,6 +294,7 @@ public struct Config {
     "screenshot:area" = "rectangle.dashed"
     "screenshot:ocr" = "text.viewfinder"
     "keepassxc:search" = "key"
+    "pdf:open" = "doc.richtext"
     "spotify:play_pause" = "playpause"
     "transcribe:record" = "mic"
     "transcribe:record_send" = "return"
@@ -393,6 +394,14 @@ public struct Config {
     [extensions.natural_calc]
     enabled = false
     currencies = true    # exchange rates from open.er-api.com (no account), fetched at most twice a day; false = no network
+
+    # PDFs: pdf:open lists the PDFs under paths, the newest first, and opens the one you choose in app.
+    # While enabled, PDFs found by the files extension in the main search open in app too.
+    [extensions.pdf]
+    enabled = false
+    paths = ["~/Documents", "~/Downloads"]   # folders listed, with everything under them
+    app = "Preview"      # a name or path, as `open -a` takes it, e.g. "sioyek"; empty = the default app
+    placeholder = "open a pdf"
 
     # Homebrew: brew:install and brew:uninstall open the search on "brew install " / "brew uninstall ";
     # type a name and choose the entry to run it in place. brew:upgrade upgrades every outdated formula and cask.

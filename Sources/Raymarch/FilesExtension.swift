@@ -25,8 +25,13 @@ final class FilesExtension: LauncherExtension {
     /// File icons by type, so a folder of PDFs loads one icon.
     private var icons: [String: NSImage] = [:]
     private let home = NSHomeDirectory()
+    /// Opens a file some other way, e.g. a PDF in the pdf extension's app; false leaves it to the default app.
+    private let opener: (String) -> Bool
 
-    init(host: ExtensionHost) { self.host = host }
+    init(host: ExtensionHost, opener: @escaping (String) -> Bool = { _ in false }) {
+        self.host = host
+        self.opener = opener
+    }
 
     func apply(_ s: ExtensionSettings) throws {
         scopes = try s.strings("paths").map { ($0 as NSString).expandingTildeInPath }
@@ -76,8 +81,8 @@ final class FilesExtension: LauncherExtension {
     private func item(_ hit: FileSearch.Hit) -> PanelItem {
         PanelItem(title: hit.name, iconPath: nil, image: icon(hit.path),
                   kind: ItemKind(label: FileSearch.folder(of: hit.path, home: home), standalone: true),
-                  restoresFocus: false) {
-            NSWorkspace.shared.open(URL(fileURLWithPath: hit.path))
+                  restoresFocus: false) { [opener] in
+            if !opener(hit.path) { NSWorkspace.shared.open(URL(fileURLWithPath: hit.path)) }
         }
     }
 

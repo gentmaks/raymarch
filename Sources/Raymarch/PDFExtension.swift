@@ -1,0 +1,92 @@
+import AppKit
+import RaymarchCore
+
+/// pdf:open lists the PDFs under the configured folders, newest first, and opens the chosen one in the
+/// configured app. The files extension opens PDFs from the root search through this too.
+@MainActor
+final class PDFExtension: LauncherExtension {
+    static let id = "pdf"
+    private static let modeName = "pdf"
+    private let host: ExtensionHost
+    private var folders: [String] = []
+    private var app = "", placeholder = ""
+    private var docs: [PDFs.Doc] = []
+    private var loaded = false
+    /// Counts listings, so an old one that ends late is dropped.
+    private var listing = 0
+    private var active = false
+    private let home = NSHomeDirectory()
+
+    init(host: ExtensionHost) { self.host = host }
+
+    func apply(_ s: ExtensionSettings) throws {
+        let paths = try s.strings("paths").map { ($0 as NSString).expandingTildeInPath }
+        if paths != folders { docs = []; loaded = false; listing += 1 }
+        folders = paths
+        app = try s.string("app")
+        placeholder = try s.string("placeholder")
+        active = true
+    }
+
+    func disable() { active = false }
+
+    var commands: [Command] {
+        [Command(id: "open", title: "open") { [unowned self] in
+            load()
+            host.present(mode, "")
+        }]
+    }
+
+    /// Opens a PDF in the configured app. false when the extension is off or the file is not a PDF:
+    /// the caller then opens the file itself.
+    func open(_ path: String) -> Bool {
+        guard active, PDFs.isPDF(path) else { return false }
+        let url = URL(fileURLWithPath: path)
+        guard !app.isEmpty else { NSWorkspace.shared.open(url); return true }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        p.arguments = ["-a", (app as NSString).expandingTildeInPath, path]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        // The app is not installed: use the default app.
+        p.terminationHandler = { p in
+            if p.terminationStatus != 0 { DispatchQueue.main.async { NSWorkspace.shared.open(url) } }
+        }
+        do { try p.run() } catch { NSWorkspace.shared.open(url) }
+        return true
+    }
+
+    /// Lists the folders off the main thread; the last list stays on screen until the new one is ready.
+    private func load() {
+        listing += 1
+        let folders = folders, generation = listing
+        Task.detached(priority: .userInitiated) {
+            let found = PDFs.list(in: folders)
+            await MainActor.run { [weak self] in
+                guard let self, self.listing == generation else { return }
+                self.loaded = true
+                if found != self.docs {
+                    self.docs = found
+                    self.host.refresh(Self.modeName)
+                }
+            }
+        }
+    }
+
+    private var mode: PanelMode {
+        PanelMode(name: Self.modeName, placeholder: placeholder) { [unowned self] q in
+            if !loaded {
+                return PanelResults([PanelItem(title: "Listing PDFs…", iconPath: nil, keepsOpen: true, busy: true) {}])
+            }
+            let shown = PDFs.search(docs, q)
+            return PanelResults(count: shown.count) { [unowned self] i in
+                let doc = shown[i]
+                return PanelItem(title: doc.name, iconPath: doc.path,
+                                 kind: ItemKind(label: FileSearch.folder(of: doc.path, home: home), standalone: true),
+                                 restoresFocus: false) { [unowned self] in _ = open(doc.path) }
+            }
+        } onClose: { [unowned self] in
+            host.root("")
+        }
+    }
+}
