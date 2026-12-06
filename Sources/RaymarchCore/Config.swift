@@ -33,6 +33,8 @@ public struct Config {
         public var rankByUsage: Bool
         /// With text typed, matching agents come after apps, commands, settings and files.
         public var agentsLast: Bool
+        /// The root search opens with the text it had when the launcher closed.
+        public var keepQuery: Bool
     }
 
     public struct Appearance {
@@ -181,6 +183,9 @@ public struct Config {
     # With text typed, list matching agents (rex, herdr) after apps, commands, settings and files;
     # false = before them. With nothing typed they stay at the top.
     agents_last = true
+    # true = the root search opens with the text it had when the launcher closed, selected,
+    # so typing replaces it; false = it opens empty.
+    keep_query = false
 
     # Colors are #RRGGBB or #RRGGBBAA.
     [appearance]
@@ -543,7 +548,8 @@ public struct Config {
             maxDepth: try get("search", "max_depth", \.int),
             expanded: try get("search", "expanded", \.bool),
             rankByUsage: try get("search", "rank_by_usage", \.bool),
-            agentsLast: try get("search", "agents_last", \.bool)
+            agentsLast: try get("search", "agents_last", \.bool),
+            keepQuery: try get("search", "keep_query", \.bool)
         )
         appearance = Appearance(
             width: try num("width"),

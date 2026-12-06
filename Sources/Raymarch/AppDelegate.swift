@@ -227,10 +227,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// search.keep_query: the text the root search opens with.
+    private var rootQuery: String { config.search.keepQuery ? panel.keptQuery : "" }
+
     /// Draws the apps list into the hidden panel, so the main hotkey has nothing left to do but show it.
     private func prewarm() {
         guard !panel.isVisible, !apps.isEmpty else { return }
-        panel.prewarm(appsMode)
+        panel.prewarm(appsMode, query: rootQuery)
     }
 
     /// Renders the open launcher to a PNG and quits; for checking the look without screen recording.
@@ -692,7 +695,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The main shortcut always closes an open panel, whatever it is showing.
             // With close_on_focus_loss off, an open panel without focus gets it back first.
             if panel.lostFocus { panel.refocus() }
-            else if panel.isVisible { panel.dismiss() } else { toggle(appsMode, named: "apps") }
+            else if panel.isVisible { panel.dismiss() } else { toggle(appsMode, named: "apps", query: rootQuery) }
         }
         if hotKey == nil { NSLog("raymarch: could not register hotkey \(config.hotkey)") }
         colorHotKey = nil

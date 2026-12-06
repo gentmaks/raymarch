@@ -39,6 +39,8 @@ import Testing
         #expect(c.appearance.width == 750 && c.appearance.height == 474)
         #expect(c.search.expanded)
         #expect(c.search.agentsLast)
+        #expect(!c.search.keepQuery)
+        #expect(try Config.parse("[search]\nkeep_query = true").search.keepQuery)
         #expect(c.appearance.font == "Menlo")
     }
 

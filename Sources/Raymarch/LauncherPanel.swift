@@ -73,6 +73,8 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     /// The search text as last searched for. Asking the field for it makes it check with its editor each
     /// time, so everything but the search itself reads this.
     private(set) var query = ""
+    /// The root search text when the panel last closed, for search.keep_query.
+    private(set) var keptQuery = ""
     private var selected = 0
     /// Index of the first result shown; the visible rows are a window onto `results`.
     private var offset = 0
@@ -595,13 +597,13 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
 
     /// Gets the hidden panel ready for its next opening: searches, lays out and draws `mode` with nothing
     /// typed. Opening it then finds every row already drawn and only has to put the window on screen.
-    func prewarm(_ mode: PanelMode) {
+    func prewarm(_ mode: PanelMode, query: String = "") {
         guard !isVisible else { return }
         self.mode = mode
         setPlaceholder()
-        if !query.isEmpty || !field.stringValue.isEmpty { field.stringValue = "" }
-        query = ""
-        results = mode.search("")
+        if self.query != query || field.stringValue != query { field.stringValue = query }
+        self.query = query
+        results = mode.search(query)
         selected = 0
         offset = 0
         scrollRemainder = 0
@@ -962,6 +964,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     /// (or dictation) continues there; pass false when focus is deliberately moving elsewhere.
     func dismiss(restoreFocus: Bool = true) {
         let wasVisible = isVisible
+        if wasVisible && mode.name == "apps" { keptQuery = query }
         if isVisible { onVisibilityChange(false); watchApps(false) }
         if case .recording = overlay { onRecording(false) }
         overlay = .none
