@@ -109,7 +109,7 @@ final class RowStyle {
         ringSize = (a.fontSize * 0.75).rounded()
         titleBaseline = Self.baseline(font, lineHeight: titleHeight, in: a.rowHeight)
         kindBaseline = Self.baseline(kindFont, lineHeight: LauncherPanel.lineHeight(kindFont), in: a.rowHeight)
-        caps = Keycaps(font: keyFont, textColor: NSColor(a.foreground), borderColor: NSColor(a.dimmed), hyperColor: NSColor(a.accent))
+        caps = Keycaps(font: keyFont, textColor: NSColor(a.foreground), borderColor: NSColor(a.dimmed))
         let bg = a.background
         spinnerAppearance = NSAppearance(named: 0.299 * bg.r + 0.587 * bg.g + 0.114 * bg.b < 0.5 ? .darkAqua : .aqua)
     }
