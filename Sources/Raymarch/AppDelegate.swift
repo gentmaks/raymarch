@@ -71,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if recording { unregisterHotKeys() } else { registerHotKey() }
         }
         reminders.onHit = { [weak self] in
-            guard let self, !panel.isRecordingHotkey else { return }
+            guard let self, !panel.isRecordingHotkey, config.closeOnFocusLoss else { return }
             panel.dismiss(restoreFocus: false) // the shortcut's owner is moving focus
         }
         panel.onVisibilityChange = { [weak self] visible in
@@ -558,6 +558,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func toggle(_ mode: @autoclosure () -> PanelMode, named name: String, query: @autoclosure () -> String = "") {
+        if panel.lostFocus { panel.refocus(); return }
         if panel.isVisible && panel.mode.name == name { panel.dismiss(); return }
         if reloadConfig() { applyConfig() }
         if name == "apps" { rescanIfNeeded() }
@@ -673,7 +674,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey = HotKey(combo: config.hotkey) { [weak self] in
             guard let self else { return }
             // The main shortcut always closes an open panel, whatever it is showing.
-            if panel.isVisible { panel.dismiss() } else { toggle(appsMode, named: "apps") }
+            // With close_on_focus_loss off, an open panel without focus gets it back first.
+            if panel.lostFocus { panel.refocus() }
+            else if panel.isVisible { panel.dismiss() } else { toggle(appsMode, named: "apps") }
         }
         if hotKey == nil { NSLog("raymarch: could not register hotkey \(config.hotkey)") }
         colorHotKey = nil

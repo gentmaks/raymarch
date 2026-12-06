@@ -127,6 +127,8 @@ public struct Config {
     public var launchAtLogin: Bool
     /// Apply changes to the config file as soon as it is saved, also while the launcher is open.
     public var liveReload: Bool
+    /// Close the launcher when another window or app takes focus; false keeps it open until closed.
+    public var closeOnFocusLoss: Bool
     public var search: Search
     public var appearance: Appearance
     public var keybinds: Keybinds
@@ -158,6 +160,9 @@ public struct Config {
     launch_at_login = true
     # Apply changes to this file as soon as it is saved, also while the launcher is open.
     live_reload = true
+    # Close the launcher when focus moves to another window or app. false = it stays open (e.g. while
+    # transcribing) until you close it: escape, or the hotkey, which first brings it back to focus.
+    close_on_focus_loss = true
 
     [search]
     # Directories scanned for .app bundles. "~" expands to your home directory.
@@ -515,6 +520,7 @@ public struct Config {
         hotkey = try KeyCombo(parsing: try get(nil, "hotkey", \.string))
         launchAtLogin = try get(nil, "launch_at_login", \.bool)
         liveReload = try get(nil, "live_reload", \.bool)
+        closeOnFocusLoss = try get(nil, "close_on_focus_loss", \.bool)
         let accent = try color("accent")
         let symbols = try get("appearance", "symbols", \.string)
         search = Search(

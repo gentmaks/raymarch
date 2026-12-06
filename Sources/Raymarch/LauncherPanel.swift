@@ -994,7 +994,22 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     }
 
     // Another window took key (a click elsewhere, a window manager switch): focus is already moving.
-    func windowDidResignKey(_ notification: Notification) { dismiss(restoreFocus: false) }
+    func windowDidResignKey(_ notification: Notification) {
+        if config.closeOnFocusLoss { dismiss(restoreFocus: false) }
+    }
+
+    /// Open but another window has focus: only with close_on_focus_loss off.
+    var lostFocus: Bool { isVisible && !(isKeyWindow && NSApp.isActive) }
+
+    /// Gives focus back to the open panel.
+    func refocus() {
+        makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        if AXIsProcessTrusted() {
+            let me = AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier)
+            AXUIElementSetAttributeValue(me, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        }
+    }
 
     // MARK: Input
 
