@@ -9,6 +9,7 @@ final class DictionaryExtension: LauncherExtension {
     private let host: ExtensionHost
     private let dictionary = Dictionary()
     private var definitions = "", thesaurus = "", placeholder = ""
+    private var useTyped = true
     /// Whether the launcher is open, so the selected word is only copied out of another app.
     private let launcherVisible: () -> Bool
 
@@ -21,10 +22,12 @@ final class DictionaryExtension: LauncherExtension {
         definitions = try s.string("definitions")
         thesaurus = try s.string("thesaurus")
         placeholder = try s.string("placeholder")
+        useTyped = try s.bool("use_typed")
     }
 
     var commands: [Command] {
-        [Command(id: "search", title: "search") { [unowned self] in
+        [Command(id: "search", title: "search",
+                 withText: useTyped ? { [unowned self] in host.show(mode, $0) } : nil) { [unowned self] in
             host.present(mode, SelectedText.word(allowCopy: !launcherVisible()))
         }]
     }

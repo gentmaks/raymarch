@@ -10,7 +10,8 @@ struct Command {
     var keepsOpen = false
     /// Runs when a hotkey that ran the command is let go, for commands that act while a key is held.
     var release: (() -> Void)? = nil
-    /// Run instead of `run` by a launcher hotkey while text is typed, with that text.
+    /// Run instead of `run`, with the text typed in the root search, by the command's hotkey (launcher
+    /// or global). The launcher stays open for it, so it closes the launcher itself if it should.
     var withText: ((String) -> Void)? = nil
     let run: () -> Void
 }
@@ -68,6 +69,8 @@ struct ExtensionHost {
     /// Shows a mode of the extension's own with this text typed, or closes the panel if that mode is
     /// already showing. Its close key should go back to the root search.
     let present: (PanelMode, _ query: String) -> Void
+    /// Shows a mode of the extension's own with this text typed, whatever the panel is showing.
+    let show: (PanelMode, _ query: String) -> Void
     /// Opens (or returns to) the root search with this text typed, the cursor at its end.
     let root: (_ query: String) -> Void
     /// Replaces the search text and searches again.

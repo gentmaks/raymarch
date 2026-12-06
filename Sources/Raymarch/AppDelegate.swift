@@ -55,10 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.onLauncherHotkey = { [unowned self] combo in
             guard let id = config.launcherHotkeys.first(where: { $0.value == combo })?.key,
                   let command = commands.first(where: { $0.id == id }) else { return false }
-            let typed = panel.query.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !command.keepsOpen { panel.dismiss() }
             recordLaunch("command:" + id)
-            if let withText = command.withText, !typed.isEmpty { withText(typed) } else { command.run() }
+            if !runWithTyped(command) {
+                if !command.keepsOpen { panel.dismiss() }
+                command.run()
+            }
             return true
         }
         panel.onToggleAgents = { [unowned self] in
@@ -315,6 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var extensionHost: ExtensionHost = {
         ExtensionHost(
             present: { [unowned self] mode, query in toggle(mode, named: mode.name, query: query) },
+            show: { [unowned self] mode, query in panel.present(mode, query: query) },
             root: { [unowned self] query in
                 if reloadConfig() { applyConfig() }
                 panel.present(appsMode, query: query, selectQuery: query.isEmpty)
@@ -638,6 +640,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return combo.map { "\(label): \($0.symbols.joined(separator: " "))" } ?? "Removed hotkey for \(label)"
     }
 
+    /// A command's hotkey with text typed in the root search: the command takes that text, if it can.
+    private func runWithTyped(_ command: Command) -> Bool {
+        guard panel.isVisible, panel.mode.name == AgentRows.rootMode, let withText = command.withText else { return false }
+        let typed = panel.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return false }
+        withText(typed)
+        return true
+    }
+
     private func unregisterHotKeys() {
         hotKey = nil
         colorHotKey = nil
@@ -664,8 +675,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let release = commands.first(where: { $0.id == id })?.release
             let hk = HotKey(combo: combo, release: release) { [weak self] in
                 guard let self, let command = commands.first(where: { $0.id == id }) else { return }
-                if panel.isVisible && !command.keepsOpen { panel.dismiss() }
                 recordLaunch("command:" + id)
+                if runWithTyped(command) { return }
+                if panel.isVisible && !command.keepsOpen { panel.dismiss() }
                 command.run()
             }
             if let hk { itemHotKeys.append(hk) } else { NSLog("raymarch: could not register hotkey \(combo) for \(id)") }

@@ -353,6 +353,7 @@ public struct Config {
     definitions = ""     # empty = the system default dictionary
     thesaurus = ""       # empty = the first thesaurus found, e.g. "Oxford American Writer’s Thesaurus"
     placeholder = "define a word"
+    use_typed = true     # its hotkey, pressed with text typed in the root search, looks up that text; false = the selected word
 
     # Files: names from the Spotlight index, listed after apps and commands as you type. Each word typed
     # matches the start of a word in the name, so "inv 24" finds "Invoice-2024.pdf".
