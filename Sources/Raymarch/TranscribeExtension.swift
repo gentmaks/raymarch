@@ -15,6 +15,8 @@ final class TranscribeExtension: LauncherExtension {
     private let host: ExtensionHost
     private var cli = "", placeholder = "", device = "", soundDevice = ""
     private var paste = true, sounds = true, keepOpen = true, caretEffect = true, warmMic = true
+    /// vocabulary and replacements as raymarch-transcribe takes them: {"words":[…],"replacements":{…}}.
+    private var vocabulary = ""
     /// The recording was started by transcribe:record_send: press Return after pasting.
     private var submit = false
 
@@ -57,10 +59,18 @@ final class TranscribeExtension: LauncherExtension {
         device = try s.string("device")
         warmMic = try s.bool("warm_mic")
         placeholder = try s.string("placeholder")
+        let words = try s.strings("vocabulary"), replacements = try s.stringLists("replacements")
+        let json = (try? JSONSerialization.data(withJSONObject: ["words": words, "replacements": replacements], options: [.sortedKeys]))
+            .map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let vocabularyChanged = json != vocabulary
+        vocabulary = json
         if sounds { for name in Self.soundNames { _ = NSSound(named: name) } }   // loaded now, not on the first press
         if let exe = executable, [exe] + serveArgs != serverArgs { stopServer() }
+        if server != nil, vocabularyChanged { sendVocabulary() }   // no restart: the models stay loaded
         startServer()
     }
+
+    private func sendVocabulary() { _ = send("vocabulary " + vocabulary) }
 
     func disable() {
         stopServer()
@@ -223,6 +233,7 @@ final class TranscribeExtension: LauncherExtension {
         server = p
         serverInput = input.fileHandleForWriting
         serverArgs = [exe] + serveArgs
+        sendVocabulary()
     }
 
     private var serveArgs: [String] { ["serve", "--device", device] + (warmMic ? ["--warm"] : []) }

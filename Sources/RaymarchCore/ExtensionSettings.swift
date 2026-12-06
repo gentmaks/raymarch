@@ -33,6 +33,22 @@ public struct ExtensionSettings: Equatable {
         }
     }
 
+    /// A table of string lists, e.g. [extensions.<id>.<key>] with "Right" = ["wrong", …]; a lone string is a list of one.
+    public func stringLists(_ key: String) throws -> [String: [String]] {
+        try get(key, "table of string lists") { v -> [String: [String]]? in
+            guard let t = v.table else { return nil }
+            var out: [String: [String]] = [:]
+            for (k, item) in t {
+                if let s = item.string { out[k] = [s]; continue }
+                guard let a = item.array else { return nil }
+                let s = a.compactMap(\.string)
+                guard s.count == a.count else { return nil }
+                out[k] = s
+            }
+            return out
+        }
+    }
+
     /// A file path with "~" expanded; empty stays empty.
     public func path(_ key: String) throws -> String { (try string(key) as NSString).expandingTildeInPath }
 }
