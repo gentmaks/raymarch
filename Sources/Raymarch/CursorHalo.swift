@@ -19,6 +19,8 @@ final class CursorHalo: NSObject, MTKViewDelegate {
     /// the send hexagon blend into each other.
     private var busyTarget: Float = 0, sendTarget: Float = 0
     private var busy: Float = 0, send: Float = 0, fade: Float = 0
+    /// Fading out after hide; the window goes when the fade ends.
+    private var leaving = false
     /// Rotation angles, summed frame by frame, so a change of speed does not make the hexagons jump.
     private var turnA: Float = 0, turnB: Float = 0, turnC: Float = 0
     private var lastFrame = CACurrentMediaTime()
@@ -32,6 +34,7 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         busyTarget = busy ? 1 : 0
         sendTarget = send ? 1 : 0
         guard let window, let view else { if setUp() { show(busy: busy, send: send) }; return }
+        leaving = false   // shown again while fading out: fades back in from where it is
         guard view.isPaused else { return }
         fade = 0
         self.busy = busyTarget
@@ -42,7 +45,15 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         view.isPaused = false
     }
 
-    func hide() {
+    /// Fades out over 0.25 s, growing a little, so the hexagon is still there when the text lands.
+    /// `now`: gone at once.
+    func hide(now: Bool = false) {
+        guard let view, !view.isPaused else { return }
+        if now { remove() } else { leaving = true }
+    }
+
+    private func remove() {
+        leaving = false
         view?.isPaused = true
         window?.orderOut(nil)
     }
@@ -108,7 +119,12 @@ final class CursorHalo: NSObject, MTKViewDelegate {
         let dt = Float(min(now - lastFrame, 0.1))
         lastFrame = now
         // In over 0.08 s, snapping in from larger, so it is there the moment the hotkey goes down.
-        fade = min(fade + dt / 0.08, 1)
+        if leaving {
+            fade = max(fade - dt / 0.25, 0)
+            if fade == 0 { enc.endEncoding(); buffer.commit(); remove(); return }
+        } else {
+            fade = min(fade + dt / 0.08, 1)
+        }
         let pop = 1 - fade
         let scale = 1 + 0.4 * pop * pop * pop
         let ease = 1 - exp(-dt / 0.15)

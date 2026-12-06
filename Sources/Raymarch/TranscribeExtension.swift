@@ -23,7 +23,8 @@ final class TranscribeExtension: LauncherExtension {
     /// The recording was started by transcribe:record_send: press Return after pasting.
     private var submit = false
 
-    private enum Recording { case idle, starting, recording, transcribing }
+    /// pasting: the text is here and on its way into the app; the hexagon stays until the keys are out.
+    private enum Recording { case idle, starting, recording, transcribing, pasting }
     private var recording = Recording.idle {
         didSet { updateHalo(); watchHyper(); if (oldValue == .idle) != (recording == .idle) { BusyMarker.set(recording != .idle) } }
     }
@@ -35,6 +36,11 @@ final class TranscribeExtension: LauncherExtension {
     /// within `releaseGrace` of it still sends.
     private var unsentAt: CFTimeInterval?
     private static let releaseGrace: CFTimeInterval = 0.4
+    /// The clipboard as it was when the hotkey was let go, read while raymarch-transcribe works, so the
+    /// paste does not wait for it. Used only if the clipboard has not changed since (`count`).
+    private var savedClipboard: (count: Int, items: [NSPasteboardItem])?
+    /// When the hotkey was let go, for the log.
+    private var stoppedAt: CFTimeInterval = 0
     /// The hexagon around the pointer while recording and transcribing (caret_effect).
     private lazy var halo = CursorHalo()
     /// `raymarch-transcribe serve`, kept running with the models loaded and the microphone set up, so
@@ -84,7 +90,7 @@ final class TranscribeExtension: LauncherExtension {
     func disable() {
         stopServer()
         recording = .idle
-        halo.hide()
+        halo.hide(now: true)
     }
 
     func panelDidClose() { failure = nil }
@@ -114,7 +120,7 @@ final class TranscribeExtension: LauncherExtension {
         case .idle: self.submit = submit; unsentAt = nil; start()
         // The other of record and record_send while recording: a key repeat after Hyper went down or up.
         case .starting, .recording: if submit != self.submit { setSubmit(submit) } else { stop() }
-        case .transcribing: break
+        case .transcribing, .pasting: break
         }
     }
 
@@ -143,7 +149,7 @@ final class TranscribeExtension: LauncherExtension {
                     if down != self.hyperHeld { self.hyperHeld = down; self.setSubmit(down) }
                 }
             }
-        case .idle, .transcribing:
+        case .idle, .transcribing, .pasting:
             hyperTimer?.invalidate()
             hyperTimer = nil
         }
@@ -153,7 +159,7 @@ final class TranscribeExtension: LauncherExtension {
     private func release() {
         switch recording {
         case .starting, .recording: stop()
-        case .idle, .transcribing: break
+        case .idle, .transcribing, .pasting: break
         }
     }
 
@@ -170,10 +176,10 @@ final class TranscribeExtension: LauncherExtension {
 
     /// Pastes `text` through the clipboard, then puts back what the clipboard held, so transcriptions stay
     /// in the history only. Marked transient and concealed (nspasteboard.org) so clipboard managers skip it.
-    /// With paste = false the text is only copied, and stays.
-    private func copyAndPaste(_ text: String) {
+    /// With paste = false the text is only copied, and stays. `saved`: a snapshot taken before, if any.
+    private func copyAndPaste(_ text: String, saved before: (count: Int, items: [NSPasteboardItem])? = nil) {
         let pb = NSPasteboard.general
-        let saved = paste ? Self.snapshot(pb) : []
+        let saved = !paste ? [] : before.flatMap { $0.count == pb.changeCount ? $0.items : nil } ?? Self.snapshot(pb)
         pb.clearContents()
         pb.setString(text, forType: .string)
         guard paste else { return }
@@ -275,9 +281,13 @@ final class TranscribeExtension: LauncherExtension {
         if let t = unsentAt, CACurrentMediaTime() - t < Self.releaseGrace { submit = true }
         unsentAt = nil
         guard send("stop") else { fail("raymarch-transcribe stopped"); return }
+        stoppedAt = CACurrentMediaTime()
         recording = .transcribing
         play("Pop")
         host.refresh("apps")
+        // After the stop is sent: reading a large clipboard runs beside the transcription, not after it.
+        let pb = NSPasteboard.general
+        savedClipboard = paste ? (pb.changeCount, Self.snapshot(pb)) : nil
     }
 
     private func handle(_ e: Transcripts.ServerEvent) {
@@ -287,12 +297,30 @@ final class TranscribeExtension: LauncherExtension {
             play("Tink")
         case "done":
             guard recording == .transcribing else { return }
-            recording = .idle
-            host.refresh("apps")
-            guard let text = e.entry?.text, !text.isEmpty else { NSLog("raymarch: transcribe heard nothing"); return }
-            copyAndPaste(text)
-            if submit && paste { pressReturn() }
+            let saved = savedClipboard
+            savedClipboard = nil
+            let heard = CACurrentMediaTime()
+            guard let text = e.entry?.text, !text.isEmpty else {
+                recording = .idle
+                host.refresh("apps")
+                NSLog("raymarch: transcribe heard nothing")
+                return
+            }
             if case .loaded = history { history = .loading }
+            // The hexagon stays until the keys are out (cmd+v 0.05 s after the paste, Return 0.15 s), then
+            // fades while the app shows the text: no gap between the two.
+            recording = paste ? .pasting : .idle
+            host.refresh("apps")
+            copyAndPaste(text, saved: saved)
+            if submit && paste { pressReturn() }
+            NSLog("raymarch: transcribe: %d ms from stop to text, %d ms to paste",
+                  Int((heard - stoppedAt) * 1000), Int((CACurrentMediaTime() - heard) * 1000))
+            guard paste else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (submit ? 0.15 : 0.05)) { [weak self] in
+                guard let self, recording == .pasting else { return }
+                recording = .idle
+                host.refresh("apps")
+            }
         case "error":
             fail(e.message ?? "transcription failed")
         default: break
@@ -300,6 +328,7 @@ final class TranscribeExtension: LauncherExtension {
     }
 
     private func fail(_ message: String) {
+        savedClipboard = nil
         recording = .idle
         failure = message
         host.refresh("apps")
@@ -308,10 +337,10 @@ final class TranscribeExtension: LauncherExtension {
     }
 
     private func updateHalo() {
-        guard caretEffect else { halo.hide(); return }
+        guard caretEffect else { halo.hide(now: true); return }
         switch recording {
         case .starting, .recording: halo.show(busy: false, send: submit)
-        case .transcribing: halo.show(busy: true, send: submit)
+        case .transcribing, .pasting: halo.show(busy: true, send: submit)
         case .idle: halo.hide()
         }
     }
@@ -334,7 +363,7 @@ final class TranscribeExtension: LauncherExtension {
         case .starting, .recording:
             return [PanelItem(title: "Recording… Enter stops and transcribes", iconPath: nil,
                               symbol: host.symbol(Self.qualified("record"), "mic"), kind: kind) { [unowned self] in toggle() }]
-        case .transcribing:
+        case .transcribing, .pasting:
             return [PanelItem(title: "Transcribing…", iconPath: nil, kind: kind, keepsOpen: true, busy: true) {}]
         case .idle:
             guard let failure else { return [] }
