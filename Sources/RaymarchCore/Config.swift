@@ -35,6 +35,8 @@ public struct Config {
         public var agentsLast: Bool
         /// The root search opens with the text it had when the launcher closed.
         public var keepQuery: Bool
+        /// Saved links can have aliases: `alias address` saves one, and the alias finds the link.
+        public var linkAliases: Bool
     }
 
     public struct Appearance {
@@ -188,6 +190,11 @@ public struct Config {
     # true = the root search opens with the text it had when the launcher closed, selected,
     # so typing replaces it; false = it opens empty.
     keep_query = false
+    # true = a saved link can have an alias. Type the alias, a space, then the address (`gh github.com`)
+    # and press save_link to save the link with the alias, or to give a saved link a new alias. Type the
+    # alias to find the link; with exactly the alias typed, the link is first, so Enter opens it.
+    # false = the alias is not used.
+    link_aliases = true
 
     # Colors are #RRGGBB or #RRGGBBAA.
     [appearance]
@@ -240,7 +247,7 @@ public struct Config {
     close_agent = ["cmd+w"]             # on an agent or in its terminal preview, close its pane in rex
     # On a typed web address: save it (Actions > Save Link). Saved links show in the root search when the
     # typed text matches them; on a saved link the key removes it. They are kept in
-    # $XDG_DATA_HOME/raymarch/links.json.
+    # $XDG_DATA_HOME/raymarch/links.json. See link_aliases under [search] for aliases.
     save_link = ["cmd+d"]
 
     # Global hotkeys for apps (by name) and commands (by id). Set them from the launcher with
@@ -555,7 +562,8 @@ public struct Config {
             expanded: try get("search", "expanded", \.bool),
             rankByUsage: try get("search", "rank_by_usage", \.bool),
             agentsLast: try get("search", "agents_last", \.bool),
-            keepQuery: try get("search", "keep_query", \.bool)
+            keepQuery: try get("search", "keep_query", \.bool),
+            linkAliases: try get("search", "link_aliases", \.bool)
         )
         appearance = Appearance(
             width: try num("width"),

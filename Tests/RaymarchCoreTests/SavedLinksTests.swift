@@ -33,6 +33,59 @@ import Testing
         #expect(try SavedLinks.load(from: url).entries == ["https://example.com"])
     }
 
+    @Test func aliases() throws {
+        var links = SavedLinks()
+        links.add("https://github.com", alias: "gh")
+        links.add("https://example.com")
+        #expect(links.aliases == ["https://github.com": "gh"])
+        #expect(links.link(aliased: "GH ") == "https://github.com")
+        #expect(links.link(aliased: "g") == nil)
+        #expect(links.matching("gh") == ["https://github.com"])
+        links.add("https://example.com", alias: "zz")
+        #expect(links.matching("zz") == ["https://example.com"])
+        #expect(links.matching("zz", aliases: false).isEmpty)
+        // A plain add keeps the alias; an alias moves from the link that had it.
+        links.add("https://github.com")
+        #expect(links.aliases["https://github.com"] == "gh")
+        links.add("https://example.com", alias: "Gh")
+        #expect(links.aliases == ["https://example.com": "Gh"])
+        links.remove("https://example.com")
+        #expect(links.aliases.isEmpty)
+    }
+
+    @Test func exactAliasIsFirst() {
+        var links = SavedLinks()
+        links.add("https://mail.example.com", alias: "m")
+        links.add("https://maps.example.com")
+        #expect(links.matching("m").first == "https://mail.example.com")
+        #expect(links.matching("m").count == 2)
+    }
+
+    @Test func aliasedText() {
+        #expect(SavedLinks.aliased(from: "gh github.com")?.alias == "gh")
+        #expect(SavedLinks.aliased(from: "gh github.com")?.url.absoluteString == "https://github.com")
+        #expect(SavedLinks.aliased(from: " my mail  https://mail.example.com ")?.alias == "my mail")
+        #expect(SavedLinks.aliased(from: "github.com") == nil)
+        #expect(SavedLinks.aliased(from: "gh hub") == nil)
+    }
+
+    @Test func aliasesPersist() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("raymarch-links-\(UUID().uuidString)/links.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        var links = SavedLinks()
+        links.add("https://example.com")
+        links.add("https://github.com", alias: "gh")
+        try links.save(to: url)
+        let loaded = try SavedLinks.load(from: url)
+        #expect(loaded.entries == ["https://github.com", "https://example.com"])
+        #expect(loaded.aliases == ["https://github.com": "gh"])
+        // The file without aliases, as older versions wrote it, still loads.
+        try Data(#"["https://a.com","https://b.com"]"#.utf8).write(to: url)
+        #expect(try SavedLinks.load(from: url).entries == ["https://a.com", "https://b.com"])
+        #expect(try Config.parse("").search.linkAliases)
+        #expect(try !Config.parse("[search]\nlink_aliases = false").search.linkAliases)
+    }
+
     @Test func saveLinkKeybind() throws {
         #expect(Config.standard.keybinds.saveLink == [try KeyCombo(parsing: "cmd+d")])
     }
