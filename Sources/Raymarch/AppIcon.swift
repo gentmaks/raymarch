@@ -77,6 +77,7 @@ private struct Figure {
 
     func draw(_ style: Config.Icon.Style) {
         switch style {
+        case .trace: trace()
         case .march: march()
         case .orbit: orbit()
         case .rings: rings()
@@ -85,6 +86,36 @@ private struct Figure {
         case .chevron: chevron()
         case .sphere: sphere()
         }
+    }
+
+    /// Four sphere-tracing steps toward a sloped surface. Each circle is tangent to the surface,
+    /// and its radius is the distance advanced along the ray to the next sample.
+    func trace() {
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        // Use the same coordinates as the Figma study, with the plate filling the 8...192 area.
+        ctx.translateBy(x: 0, y: 1)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.scaleBy(x: 1 / 184, y: 1 / 184)
+        ctx.translateBy(x: -8, y: -8)
+        ctx.translateBy(x: 100, y: 100)
+        ctx.rotate(by: -35 * .pi / 180)
+        ctx.translateBy(x: -100, y: -100)
+
+        let slope: CGFloat = 0.48, end: CGFloat = 149
+        var x: CGFloat = 57
+        var positions: [CGFloat] = []
+        for i in 0..<4 {
+            let radius = (end - x) * slope / sqrt(1 + slope * slope)
+            ring(CGPoint(x: x, y: 100), radius, fg, width: 2.3, alpha: 0.42 + CGFloat(i) * 0.08)
+            positions.append(x)
+            x += radius
+        }
+        stroke([CGPoint(x: 42, y: 100), CGPoint(x: end, y: 100)], fg, width: 3.5)
+        for position in positions { disc(CGPoint(x: position, y: 100), 2.4, fg) }
+        stroke([CGPoint(x: 75, y: 100 + slope * (75 - end)),
+                CGPoint(x: 174, y: 100 + slope * (174 - end))], accent, width: 4)
+        disc(CGPoint(x: end, y: 100), 6.5, accent)
     }
 
     /// Sphere tracing: each step along the ray is as long as the distance to the surface, drawn as a circle.

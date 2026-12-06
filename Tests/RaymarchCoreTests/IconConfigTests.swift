@@ -4,7 +4,7 @@ import Testing
 @Suite struct IconConfigTests {
     @Test func defaultsFollowAppearance() throws {
         let c = Config.standard
-        #expect(c.icon.style == .march)
+        #expect(c.icon.style == .trace)
         #expect(c.icon.shape == .squircle)
         #expect(c.icon.background == c.appearance.background)
         #expect(c.icon.accent == c.appearance.accent)

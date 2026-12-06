@@ -113,7 +113,7 @@ public struct Config {
 
     /// The app icon, drawn from a geometric template when the bundle is built.
     public struct Icon: Equatable {
-        public enum Style: String, CaseIterable { case march, orbit, rings, prism, grid, chevron, sphere }
+        public enum Style: String, CaseIterable { case trace, march, orbit, rings, prism, grid, chevron, sphere }
         public enum Shape: String, CaseIterable { case squircle, circle, square }
         public var style: Style
         public var shape: Shape
@@ -258,7 +258,7 @@ public struct Config {
     # It is drawn into the bundle when the app is built, so run make install after changing it.
     # Preview it with: raymarch --icon icon.png (or --icon-sheet sheet.png for every style).
     [icon]
-    style = "march"      # march, orbit, rings, prism, grid, chevron or sphere
+    style = "trace"      # trace, march, orbit, rings, prism, grid, chevron or sphere
     shape = "squircle"   # squircle, circle or square
     background = ""      # empty = appearance.background
     foreground = ""      # empty = appearance.foreground
