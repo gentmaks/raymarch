@@ -274,6 +274,7 @@ public struct Config {
     "raymarch:keybinds" = "keyboard"
     "raymarch:self_modify" = "raymarch"
     "raymarch:close_self_modify" = "xmark.circle"
+    "raymarch:home_agent" = "house"
     "rex:agents" = "sparkles"
     "herdr:agents" = "sparkles"
     "brew:install" = "shippingbox"
@@ -318,6 +319,10 @@ public struct Config {
     self_modify_notify = true            # a notification when the agent finishes (needs the rex extension); it then leads the root search until you open it
     self_modify_notify_opens_agent = true # clicking the notification shows the agent's pane in Rex; false = opens the launcher
     self_modify_context = "You are changing Raymarch, a keyboard launcher for macOS written in Swift with AppKit, from inside Raymarch itself: the user typed the request into Raymarch's raymarch:self_modify command and is not watching this terminal, so don't ask questions; decide, make the change and finish. Sources/Raymarch holds the app and Sources/RaymarchCore the parts with tests. Every setting, with its documented default, is in Config.defaultTOML in Sources/RaymarchCore/Config.swift. Meet a request with a change to the user's config file when a setting already covers it, and with a code change otherwise, adding a setting for new behavior. Follow AGENTS.md and the user's CLAUDE.md. After a code change run make test, then make install, which rebuilds Raymarch and restarts it. Commit in every git repository you change."
+    # raymarch:home_agent: type any task and the same agent (self_modify_command, _model, _effort,
+    # _permission_mode, _rex) does it in a new Rex session in your home directory.
+    home_agent_dir = ""                  # where the agent starts; empty = your home directory
+    home_agent_context = "The user typed this task into Raymarch, a macOS launcher, and is not watching this terminal, so don't ask questions; decide, do the task and finish. Follow the user's CLAUDE.md."
 
     # Clipboard history: copied text is remembered; clipboard:history browses it.
     # Copies marked as concealed (e.g. by password managers) are never recorded.
