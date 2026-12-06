@@ -129,21 +129,25 @@ final class RaymarchExtension: LauncherExtension {
             return failSelfModify("Rex's command-line tool wasn't found; set extensions.raymarch.self_modify_rex")
         }
         let context = s.context + "\nRaymarch's source: \(dir). The user's config file: \(ConfigLocation.url.path)."
+        let waking = SelfModifyWatch.shared.starting(task, home: false)
+        host.root("")
         Task { [weak self] in
             let r = await Subprocess.run(rex, ["new", "self-modify", "--cwd", dir, "--interactive", "--json", "--"]
                                          + Self.agent(s, context: context, task: task), errors: true)
-            guard let self else { return }
-            if r.ok {
-                // The watch follows the agent's pane, which keeps its ID if its tab moves to another session.
-                let made = try? JSONSerialization.jsonObject(with: r.data) as? [String: Any]
-                let windows = made?["initial_windows"] as? [[String: Any]]
-                if let pane = (windows?.first?["block_ids"] as? [String])?.first {
-                    SelfModifyWatch.shared.add(pane: pane, task: task)
-                }
-                host.root("")
-            }
-            else { failSelfModify("Rex didn't start the agent: " + String(decoding: r.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
+            let pane = r.ok ? Self.pane(r.data) : nil
+            SelfModifyWatch.shared.started(waking, pane: pane)
+            // The watch follows the agent's pane, which keeps its ID if its tab moves to another session.
+            if let pane { SelfModifyWatch.shared.add(pane: pane, task: task) }
+            guard let self, !r.ok else { return }
+            failSelfModify("Rex didn't start the agent: " + String(decoding: r.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
+    }
+
+    /// The first pane of a session `rex new --json` made.
+    private static func pane(_ data: Data) -> String? {
+        let made = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let windows = made?["initial_windows"] as? [[String: Any]]
+        return (windows?.first?["block_ids"] as? [String])?.first
     }
 
     /// The agent's command line: the self_modify_* settings, the context, then the task.
@@ -187,11 +191,15 @@ final class RaymarchExtension: LauncherExtension {
         }
         let args = ["new", "home", "--cwd", dir, "--interactive", "--json", "--"]
             + Self.agent(selfModify, context: homeContext, task: task)
+        let waking = SelfModifyWatch.shared.starting(task, home: true)
+        host.root("")
         Task { [weak self] in
             let r = await Subprocess.run(rex, args, errors: true)
-            guard let self else { return }
-            if r.ok { host.root("") }
-            else { failHome("Rex didn't start the agent: " + String(decoding: r.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
+            let pane = r.ok ? Self.pane(r.data) : nil
+            SelfModifyWatch.shared.started(waking, pane: pane)
+            if let pane { SelfModifyWatch.shared.add(pane: pane, task: task, kind: "home") }
+            guard let self, !r.ok else { return }
+            failHome("Rex didn't start the agent: " + String(decoding: r.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
 

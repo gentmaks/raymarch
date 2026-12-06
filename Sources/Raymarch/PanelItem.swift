@@ -56,6 +56,8 @@ struct PanelItem {
     var working = false
     /// An agent raymarch:self_modify started: its title and ring in the self_modify color instead.
     var selfModify = false
+    /// A finished agent leading the root search: its title in the finished_agent color.
+    var finishedAgent = false
     /// What the detail pane shows while this is selected, in modes with one.
     var detail: (() -> PanelDetail)? = nil
     /// What the open_in_app keybind (⌘↩) does, and its name in the footer: shows the item in the app it lives in.

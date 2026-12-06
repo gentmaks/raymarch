@@ -53,8 +53,10 @@ public struct Config {
         public var symbols: RGBA
         /// Title and spinner of an agent that is working, as Herdr shows one.
         public var working: RGBA
-        /// Title and spinner of an agent raymarch:self_modify started, and its row once it finished.
+        /// Title and spinner of an agent raymarch:self_modify started.
         public var selfModify: RGBA
+        /// Title of a finished agent (self_modify, home_agent) leading the root search until opened.
+        public var finishedAgent: RGBA
         public var selection: RGBA
         public var border: RGBA
         public var borderWidth: Double
@@ -192,7 +194,8 @@ public struct Config {
     accent = "#a7c080"   # UI accents: running apps' kind, highlighted messages
     symbols = ""         # command symbols; empty = accent
     working = "#dbbc7f"  # title and spinner of a coding agent that is working (rex, herdr)
-    self_modify = "#d699b6" # the same for an agent raymarch:self_modify started, and its row once it finished
+    self_modify = "#d699b6" # the same for an agent raymarch:self_modify started
+    finished_agent = "#7fbbb3" # a finished self_modify or home_agent agent, at the top until you open it
     selection = "#4d4c43"
     border = "#343f44"
     border_width = 1
@@ -535,6 +538,7 @@ public struct Config {
             symbols: symbols.isEmpty ? accent : try RGBA(hex: symbols),
             working: try color("working"),
             selfModify: try color("self_modify"),
+            finishedAgent: try color("finished_agent"),
             selection: try color("selection"),
             border: try color("border"),
             borderWidth: try num("border_width"),

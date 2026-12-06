@@ -31,8 +31,40 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
         if canNotify { UNUserNotificationCenter.current().delegate = self }
     }
 
-    func add(pane: String, task: String) {
-        runs.add(pane: pane, task: task)
+    /// An agent asked for and not yet at work in Rex: shown at once as waking up, so the launcher
+    /// answers before Rex has started it. `pane` is known once Rex made it.
+    struct Pending {
+        let id: Int, task: String, home: Bool, since: Date
+        var pane: String?
+    }
+    private(set) var pending: [Pending] = []
+    private var nextPending = 0
+
+    func starting(_ task: String, home: Bool) -> Int {
+        nextPending += 1
+        pending.append(Pending(id: nextPending, task: task, home: home, since: Date()))
+        return nextPending
+    }
+
+    /// Rex made the agent's pane, or failed to (nil).
+    func started(_ id: Int, pane: String?) {
+        guard let pane else { pending.removeAll { $0.id == id }; return }
+        if let i = pending.firstIndex(where: { $0.id == id }) { pending[i].pane = pane }
+    }
+
+    /// Drops the waking rows whose agent shows on its own now, by pane: at work, finished, or gone
+    /// quiet for a minute. `states` are the agents' states by pane, as last read.
+    func prunePending(_ states: [String: String]) {
+        pending.removeAll { p in
+            if Date().timeIntervalSince(p.since) > 60 { return true }
+            guard let pane = p.pane else { return false }
+            if runs.run(pane)?.finished == true { return true }
+            return ["working", "running", "blocked"].contains(states[pane] ?? "")
+        }
+    }
+
+    func add(pane: String, task: String, kind: String? = nil) {
+        runs.add(pane: pane, task: task, kind: kind)
         save()
         if notify && canNotify {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, error in

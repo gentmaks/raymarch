@@ -14,9 +14,11 @@ public struct SelfModifyRuns: Codable, Equatable, Sendable {
         public var finished = false
         /// When it was started; nil for runs saved before this was kept.
         public var since: Date? = nil
+        /// "home" for an agent raymarch:home_agent started; nil for a self_modify one.
+        public var kind: String? = nil
 
         // Saved under their old names, so lists from before keep loading.
-        private enum CodingKeys: String, CodingKey { case pane = "session", task, started, finished, since }
+        private enum CodingKeys: String, CodingKey { case pane = "session", task, started, finished, since, kind }
     }
 
     public private(set) var runs: [Run] = []
@@ -34,9 +36,9 @@ public struct SelfModifyRuns: Codable, Equatable, Sendable {
         panes = try c.decodeIfPresent([String].self, forKey: .panes) ?? runs.map(\.pane)
     }
 
-    public mutating func add(pane: String, task: String, now: Date = Date()) {
+    public mutating func add(pane: String, task: String, kind: String? = nil, now: Date = Date()) {
         runs.removeAll { $0.pane == pane }
-        runs.append(Run(pane: pane, task: task, since: now))
+        runs.append(Run(pane: pane, task: task, since: now, kind: kind))
         if !panes.contains(pane) { panes.append(pane) }
     }
 
@@ -56,7 +58,8 @@ public struct SelfModifyRuns: Codable, Equatable, Sendable {
     /// long it took.
     public static func notice(_ run: Run, state: String, message: String?, doing: String?, session: String? = nil,
                               now: Date = Date()) -> (title: String, subtitle: String, body: String) {
-        let ended = state == "error" ? "Self-modify failed" : "Self-modify done"
+        let what = run.kind == "home" ? "Agent" : "Self-modify"
+        let ended = what + (state == "error" ? " failed" : " done")
         let name = [doing, session.map(label)].lazy.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { !$0.isEmpty && $0 != run.task && $0.contains { $0.isLetter } }
         let title = name.map { ended + ": " + $0 } ?? ended

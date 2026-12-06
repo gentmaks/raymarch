@@ -65,4 +65,14 @@ struct SelfModifyRunsTests {
         let back = try JSONDecoder().decode(SelfModifyRuns.self, from: JSONEncoder().encode(runs))
         #expect(back == runs)
     }
+
+    @Test func homeRunsKeepTheirKindAndSaySo() throws {
+        var runs = SelfModifyRuns()
+        runs.add(pane: "p1", task: "tidy downloads", kind: "home")
+        let back = try JSONDecoder().decode(SelfModifyRuns.self, from: JSONEncoder().encode(runs))
+        let run = try #require(back.run("p1"))
+        #expect(run.kind == "home")
+        #expect(SelfModifyRuns.notice(run, state: "idle", message: nil, doing: nil).title == "Agent done")
+        #expect(SelfModifyRuns.notice(run, state: "error", message: nil, doing: nil).title == "Agent failed")
+    }
 }

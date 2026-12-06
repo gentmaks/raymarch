@@ -23,6 +23,7 @@ enum AgentRows {
                              kind: ItemKind(label: finished == nil ? status : "finished"), keepsOpen: true, action: action)
         item.working = finished == nil && isWorking(status)
         item.selfModify = selfModify
+        item.finishedAgent = finished != nil
         item.openInApp = openInApp
         return item
     }
@@ -111,6 +112,8 @@ final class AgentList<Agent: Sendable> {
         case failed(String)
     }
     private var state = State.loading
+    /// The agents as of the last fetch; empty before one.
+    var loaded: [Agent] { if case .loaded(let f) = state { f.agents } else { [] } }
     private var polling = false
     private var loading = false
     private var modeName: String { source.id + "-agents" }
