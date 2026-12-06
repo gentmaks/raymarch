@@ -562,6 +562,13 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
                 [unowned self] in saveLinkSelected()
             })
         }
+        if let alias = item.setAlias {
+            entries.append(MenuEntry(title: "Set Alias", keys: config.keybinds.setAlias.first?.symbols ?? []) {
+                [unowned self] in
+                overlay = .none
+                alias()
+            })
+        }
         if let open = item.openInApp {
             entries.append(MenuEntry(title: open.title, keys: config.keybinds.openInApp.first?.symbols ?? [], inFooter: false) {
                 [unowned self] in
@@ -1051,6 +1058,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             else if k.launch.contains(combo), menuSelected < entries.count { entries[menuSelected].run() }
             else if k.setHotkey.contains(combo) { recordSelected() }
             else if k.saveLink.contains(combo) { saveLinkSelected() }
+            else if k.setAlias.contains(combo), selected < results.count, let alias = results[selected].setAlias { overlay = .none; alias() }
             else if let how = appControl(for: combo) { control(how) }
             else if k.close.contains(combo) || k.actions.contains(combo) { overlay = .none; refresh() }
             return nil
@@ -1084,6 +1092,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         else if k.next.contains(combo) { move(1) }
         else if k.previous.contains(combo) { move(-1) }
         else if k.saveLink.contains(combo), selected < results.count, results[selected].saveLink != nil { saveLinkSelected() }
+        else if k.setAlias.contains(combo), selected < results.count, let alias = results[selected].setAlias { alias() }
         else if k.closeAgent.contains(combo), selected < results.count, let close = results[selected].closeAgent {
             close.run()
         }

@@ -91,6 +91,19 @@ import Testing
         #expect(try Config.parse("[keybinds]\nclear = [\"escape\"]").keybinds.clear == [try KeyCombo(parsing: "escape")])
     }
 
+    @Test func setAlias() throws {
+        var links = SavedLinks(entries: ["https://a.com", "https://b.com"])
+        links.setAlias("b", for: "https://b.com")
+        #expect(links.entries == ["https://a.com", "https://b.com"])
+        #expect(links.link(aliased: "b") == "https://b.com")
+        links.setAlias("B", for: "https://a.com")
+        #expect(links.aliases == ["https://a.com": "B"])
+        links.setAlias(" ", for: "https://a.com")
+        links.setAlias("x", for: "https://none.com")
+        #expect(links.aliases.isEmpty)
+        #expect(Config.standard.keybinds.setAlias == [try KeyCombo(parsing: "cmd+e")])
+    }
+
     @Test func saveLinkKeybind() throws {
         #expect(Config.standard.keybinds.saveLink == [try KeyCombo(parsing: "cmd+d")])
     }

@@ -68,6 +68,8 @@ struct PanelItem {
     /// What the save_link keybind does on a web address, and its name in the menu ("Save Link" or
     /// "Remove Link"); returns a message for the footer.
     var saveLink: (title: String, run: () -> String)? = nil
+    /// What the set_alias keybind does on a saved link: opens the view that takes its alias.
+    var setAlias: (() -> Void)? = nil
     let action: () -> Void
 }
 

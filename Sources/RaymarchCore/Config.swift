@@ -109,6 +109,8 @@ public struct Config {
         public var closeAgent: [KeyCombo]
         /// Save the selected web address, or remove a saved one; saved links show in the root search.
         public var saveLink: [KeyCombo]
+        /// On a saved link: open a view that takes the link's alias.
+        public var setAlias: [KeyCombo]
     }
 
     public struct ColorPicker {
@@ -193,7 +195,7 @@ public struct Config {
     # so typing replaces it; false = it opens empty.
     keep_query = false
     # true = a saved link can have an alias. Type the alias, a space, then the address (`gh github.com`)
-    # and press save_link to save the link with the alias, or to give a saved link a new alias. Type the
+    # and press save_link to save the link with the alias. On a saved link, set_alias takes an alias. Type the
     # alias to find the link; with exactly the alias typed, the link is first, so Enter opens it.
     # false = the alias is not used.
     link_aliases = true
@@ -254,6 +256,9 @@ public struct Config {
     # typed text matches them; on a saved link the key removes it. They are kept in
     # $XDG_DATA_HOME/raymarch/links.json. See link_aliases under [search] for aliases.
     save_link = ["cmd+d"]
+    # On a saved link, with link_aliases on: type an alias for it and press Enter (Actions > Set Alias).
+    # With nothing typed, Enter removes the alias the link has.
+    set_alias = ["cmd+e"]
 
     # Global hotkeys for apps (by name) and commands (by id). Set them from the launcher with
     # Actions > Set Hotkey or set_hotkey; Raymarch writes them here.
@@ -622,7 +627,8 @@ public struct Config {
             toggleAgents: try combos("toggle_agents"),
             openInApp: try combos("open_in_app"),
             closeAgent: try combos("close_agent"),
-            saveLink: try combos("save_link")
+            saveLink: try combos("save_link"),
+            setAlias: try combos("set_alias")
         )
         func hotkeys(_ key: String) throws -> [String: KeyCombo] {
             try stringTable("hotkeys", key).filter { !$0.value.isEmpty }.mapValues(KeyCombo.init(parsing:))

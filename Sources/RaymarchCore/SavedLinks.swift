@@ -26,6 +26,15 @@ public struct SavedLinks {
         aliases[link] = alias
     }
 
+    /// Gives a saved link an alias, taken from any other link that has it; nil or empty removes the
+    /// link's alias. The order of the links stays.
+    public mutating func setAlias(_ alias: String?, for link: String) {
+        guard contains(link) else { return }
+        guard let alias = alias?.trimmingCharacters(in: .whitespaces), !alias.isEmpty else { aliases[link] = nil; return }
+        aliases = aliases.filter { $0.value.lowercased() != alias.lowercased() }
+        aliases[link] = alias
+    }
+
     public mutating func remove(_ link: String) {
         entries.removeAll { $0 == link }
         aliases[link] = nil
@@ -50,7 +59,7 @@ public struct SavedLinks {
     }
 
     /// A link as matched against: without its scheme, so "git" finds https://github.com as a prefix.
-    static func name(_ link: String) -> String {
+    public static func name(_ link: String) -> String {
         guard let r = link.range(of: "://") else { return link }
         let rest = link[r.upperBound...]
         return String(rest.hasPrefix("www.") ? rest.dropFirst(4) : rest)

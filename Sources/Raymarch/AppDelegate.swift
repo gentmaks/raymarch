@@ -516,7 +516,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return (remove ? "Removed " : "Saved ") + (alias.map { $0 + " — " } ?? "") + link
         })
+        if known, config.search.linkAliases {
+            item.setAlias = { [unowned self] in panel.present(aliasMode(link)) }
+        }
         return item
+    }
+
+    /// Takes an alias for a saved link: Enter on the typed text sets it, and the root search opens with
+    /// the alias typed, the link first. With nothing typed, Enter removes the alias the link has.
+    private func aliasMode(_ link: String) -> PanelMode {
+        PanelMode(name: "link-alias", placeholder: "alias for \(link)") { [unowned self] q in
+            let alias = q.trimmingCharacters(in: .whitespaces)
+            let current = links.aliases[link]
+            if !alias.isEmpty { return PanelResults([aliasRow("Set alias: \(alias)", "checkmark", link, alias)]) }
+            if let current { return PanelResults([aliasRow("Remove alias: \(current)", "xmark", link, nil)]) }
+            return PanelResults([PanelItem(title: "Type an alias for \(link)", iconPath: nil, symbol: "link", keepsOpen: true) {}])
+        } onClose: { [unowned self] in
+            panel.present(appsMode)
+        }
+    }
+
+    /// A row in the alias view: Enter sets or removes the link's alias and goes back to the root search.
+    private func aliasRow(_ title: String, _ symbol: String, _ link: String, _ new: String?) -> PanelItem {
+        PanelItem(title: title, iconPath: nil, symbol: symbol, kind: .link, keepsOpen: true) { [unowned self] in
+            links.setAlias(new, for: link)
+            do { try links.save(to: SavedLinks.storeURL) } catch {
+                NSLog("raymarch: could not save links: \(error)")
+            }
+            panel.present(appsMode, query: new ?? SavedLinks.name(link))
+        }
     }
 
     /// Picked colors, newest first, behind a "Pick Color" entry; choosing a color copies it again.
