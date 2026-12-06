@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let colorPicker = ColorPicker()
     private var colorHotKey: HotKey?
     private var usage = UsageStats()
+    private var links = (try? SavedLinks.load(from: SavedLinks.storeURL)) ?? SavedLinks()
     /// Global hotkeys set for individual apps and commands ([hotkeys.apps], [hotkeys.commands]).
     private var itemHotKeys: [HotKey] = []
 
@@ -430,8 +431,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let blank = Self.isBlank(q)
             let found = blank ? (config.search.expanded ? catalog.unfiltered : []) : catalog.index.rank(q, boost: catalog.boosts)
             var lead = activeExtensions.flatMap { $0.lead(for: q) }
-            if lead.isEmpty, let url = WebAddress.url(from: q) { lead = [urlItem(url)] }
-            let trail = blank ? [] : activeExtensions.flatMap { $0.trail(for: q) } + activeExtensions.flatMap { $0.last(for: q) }
+            let typed = lead.isEmpty ? WebAddress.url(from: q) : nil
+            if let typed { lead = [urlItem(typed)] }
+            // Saved links matching the text come after the apps and commands; the typed address is already first.
+            let saved = blank ? [] : links.matching(q).filter { $0 != typed?.absoluteString }.compactMap { link in
+                URL(string: link).map { urlItem($0, saved: true) }
+            }
+            let trail = blank ? [] : saved + activeExtensions.flatMap { $0.trail(for: q) } + activeExtensions.flatMap { $0.last(for: q) }
             return PanelResults(count: lead.count + found.count + trail.count) { [unowned self] i in
                 if i < lead.count { return lead[i] }
                 if i >= lead.count + found.count { return trail[i - lead.count - found.count] }
@@ -480,12 +486,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// A typed web address; choosing it opens the address in the default browser.
-    private func urlItem(_ url: URL) -> PanelItem {
-        PanelItem(title: url.absoluteString, iconPath: nil, symbol: config.commandSymbols["url"] ?? "globe",
-                  kind: .url, restoresFocus: false) {
+    /// A typed web address, or a saved link; choosing it opens the address in the default browser.
+    /// The save_link keybind saves a typed address and removes a saved one.
+    private func urlItem(_ url: URL, saved: Bool = false) -> PanelItem {
+        let link = url.absoluteString
+        var item = PanelItem(title: link, iconPath: nil,
+                             symbol: saved ? config.commandSymbols["link"] ?? "link" : config.commandSymbols["url"] ?? "globe",
+                             kind: saved ? .link : .url, restoresFocus: false) {
             NSWorkspace.shared.open(url)
         }
+        let remove = links.contains(link)
+        item.saveLink = (remove ? "Remove Link" : "Save Link", { [unowned self] in
+            if remove { links.remove(link) } else { links.add(link) }
+            do { try links.save(to: SavedLinks.storeURL) } catch {
+                NSLog("raymarch: could not save links: \(error)")
+                return "Could not save links"
+            }
+            return (remove ? "Removed " : "Saved ") + link
+        })
+        return item
     }
 
     /// Picked colors, newest first, behind a "Pick Color" entry; choosing a color copies it again.

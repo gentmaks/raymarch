@@ -555,6 +555,11 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
                 close.run()
             })
         }
+        if let save = item.saveLink {
+            entries.append(MenuEntry(title: save.title, keys: config.keybinds.saveLink.first?.symbols ?? []) {
+                [unowned self] in saveLinkSelected()
+            })
+        }
         if let open = item.openInApp {
             entries.append(MenuEntry(title: open.title, keys: config.keybinds.openInApp.first?.symbols ?? [], inFooter: false) {
                 [unowned self] in
@@ -575,6 +580,21 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             })
         }
         return entries
+    }
+
+    /// Saves or removes the selected web address, then searches again so the list shows the change.
+    private func saveLinkSelected() {
+        overlay = .none
+        guard selected < results.count, let save = results[selected].saveLink else { return }
+        let message = save.run()
+        let (keptSelected, keptOffset) = (selected, offset)
+        requery()
+        if results.count > 0 {
+            selected = min(keptSelected, results.count - 1)
+            offset = min(keptOffset, selected)
+            refresh()
+        }
+        showStatus(message)
     }
 
     /// Quits or restarts the selected app, keeping the panel open to show the result.
@@ -1027,6 +1047,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             else if k.previous.contains(combo) { menuSelected = (menuSelected - 1 + entries.count) % max(1, entries.count); refresh() }
             else if k.launch.contains(combo), menuSelected < entries.count { entries[menuSelected].run() }
             else if k.setHotkey.contains(combo) { recordSelected() }
+            else if k.saveLink.contains(combo) { saveLinkSelected() }
             else if let how = appControl(for: combo) { control(how) }
             else if k.close.contains(combo) || k.actions.contains(combo) { overlay = .none; refresh() }
             return nil
@@ -1058,6 +1079,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         else if k.scrollDown.contains(combo) { if !scrollTerminalPage(-1) { scrollThird(1) } }
         else if k.next.contains(combo) { move(1) }
         else if k.previous.contains(combo) { move(-1) }
+        else if k.saveLink.contains(combo), selected < results.count, results[selected].saveLink != nil { saveLinkSelected() }
         else if k.closeAgent.contains(combo), selected < results.count, let close = results[selected].closeAgent {
             close.run()
         }

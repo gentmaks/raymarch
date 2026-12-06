@@ -16,6 +16,7 @@ struct ItemKind: Hashable {
     static let origin = ItemKind(label: "Origin")
     static let calculator = ItemKind(label: "Copy Answer")
     static let url = ItemKind(label: "Open URL")
+    static let link = ItemKind(label: "Link")
     static let password = ItemKind(label: "Password")
 }
 
@@ -64,6 +65,9 @@ struct PanelItem {
     var openInApp: (title: String, run: () -> Void)? = nil
     /// What the close_agent keybind (⌘W on an agent or its terminal preview) does: closes the agent's pane.
     var closeAgent: (title: String, run: () -> Void)? = nil
+    /// What the save_link keybind does on a web address, and its name in the menu ("Save Link" or
+    /// "Remove Link"); returns a message for the footer.
+    var saveLink: (title: String, run: () -> String)? = nil
     let action: () -> Void
 }
 

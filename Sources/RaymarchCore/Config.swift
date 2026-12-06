@@ -103,6 +103,8 @@ public struct Config {
         public var openInApp: [KeyCombo]
         /// In an agent's terminal preview, close the agent's pane in the app it runs in (Rex).
         public var closeAgent: [KeyCombo]
+        /// Save the selected web address, or remove a saved one; saved links show in the root search.
+        public var saveLink: [KeyCombo]
     }
 
     public struct ColorPicker {
@@ -236,6 +238,10 @@ public struct Config {
     toggle_agents = ["ctrl+a"]          # show or hide coding agents (rex, herdr) in the root search
     open_in_app = ["cmd+return"]        # show the selected agent in rex or herdr
     close_agent = ["cmd+w"]             # on an agent or in its terminal preview, close its pane in rex
+    # On a typed web address: save it (Actions > Save Link). Saved links show in the root search when the
+    # typed text matches them; on a saved link the key removes it. They are kept in
+    # $XDG_DATA_HOME/raymarch/links.json.
+    save_link = ["cmd+d"]
 
     # Global hotkeys for apps (by name) and commands (by id). Set them from the launcher with
     # Actions > Set Hotkey or set_hotkey; Raymarch writes them here.
@@ -601,7 +607,8 @@ public struct Config {
             scrollDown: try combos("scroll_down"),
             toggleAgents: try combos("toggle_agents"),
             openInApp: try combos("open_in_app"),
-            closeAgent: try combos("close_agent")
+            closeAgent: try combos("close_agent"),
+            saveLink: try combos("save_link")
         )
         func hotkeys(_ key: String) throws -> [String: KeyCombo] {
             try stringTable("hotkeys", key).filter { !$0.value.isEmpty }.mapValues(KeyCombo.init(parsing:))
