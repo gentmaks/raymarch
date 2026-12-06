@@ -19,7 +19,9 @@ final class TranscribeExtension: LauncherExtension {
     private var submit = false
 
     private enum Recording { case idle, starting, recording, transcribing }
-    private var recording = Recording.idle { didSet { updateHalo(); watchHyper() } }
+    private var recording = Recording.idle {
+        didSet { updateHalo(); watchHyper(); if (oldValue == .idle) != (recording == .idle) { BusyMarker.set(recording != .idle) } }
+    }
     /// While recording, pressing Hyper (⌃⌥⇧⌘) turns it into record_send and letting go turns it back,
     /// so Hyper can come after F5. Polled: a held Carbon hotkey sees no modifier changes.
     private var hyperTimer: Timer?

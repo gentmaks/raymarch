@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = RunningApps.shared // start tracking running apps before the first open
+        BusyMarker.set(false) // left by a copy that didn't exit cleanly
         reloadConfig()
         do { usage = try UsageStats.load(from: UsageStats.storeURL) }
         catch { NSLog("raymarch: could not read usage stats: \(error)") }
