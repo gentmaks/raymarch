@@ -16,16 +16,22 @@ enum AgentRows {
     static var typedLast = true
 
     /// A self_modify agent shows in the self_modify color; a finished one says so and asks you to look.
-    static func item(title: String, harness: String, status: String, selfModify: Bool = false, finished: String? = nil,
+    /// `dir`, where the agent runs, is on the right of the row; the row's color tells its status.
+    static func item(title: String, harness: String, status: String, dir: String, selfModify: Bool = false, finished: String? = nil,
                      openInApp: (title: String, run: () -> Void), action: @escaping () -> Void) -> PanelItem {
         var item = PanelItem(title: finished.map { "Finished: \($0) · look at it?" } ?? title, iconPath: nil,
                              symbol: finished == nil ? symbol(status) : "bell.badge", image: HarnessLogo.image(for: harness),
-                             kind: ItemKind(label: finished == nil ? status : "finished"), keepsOpen: true, action: action)
+                             kind: dir.isEmpty ? nil : ItemKind(label: dir, standalone: true), keepsOpen: true, action: action)
         item.working = finished == nil && isWorking(status)
         item.selfModify = selfModify
         item.finishedAgent = finished != nil
         item.openInApp = openInApp
         return item
+    }
+
+    /// A folder as a row shows it, with the home folder as "~".
+    static func folder(_ path: String, home: String = NSHomeDirectory()) -> String {
+        path == home ? "~" : path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 
     static func isWorking(_ status: String) -> Bool { status == "working" || status == "running" }
@@ -42,8 +48,10 @@ enum AgentRows {
 
 /// How one agent reads in the launcher, whichever app runs it.
 struct AgentLabel {
-    /// What it is doing and where: its row's title, and what a search matches.
+    /// What it is doing: its row's title. A search matches it and `dir`.
     let title: String
+    /// The folder it runs in, shown on the right of its row; another name for the place when the folder is not known.
+    let dir: String
     /// Its harness, e.g. "claude-code": named in the rows about it, and its logo is the row's icon.
     let app: String
     /// "working", "blocked", "idle", …
@@ -103,7 +111,7 @@ final class AgentList<Agent: Sendable> {
         init(_ agents: [Agent], label: (Agent) -> AgentLabel) {
             self.agents = agents
             labels = agents.map(label)
-            index = SearchIndex(names: labels.map(\.title))
+            index = SearchIndex(names: labels.map { $0.dir.isEmpty ? $0.title : $0.title + " " + $0.dir })
         }
     }
     private enum State {
@@ -224,7 +232,7 @@ final class AgentList<Agent: Sendable> {
 
     private func item(_ found: Loaded, _ i: Int) -> PanelItem {
         let agent = found.agents[i], label = found.labels[i]
-        var row = AgentRows.item(title: label.title, harness: label.app, status: label.status, selfModify: label.selfModify,
+        var row = AgentRows.item(title: label.title, harness: label.app, status: label.status, dir: label.dir, selfModify: label.selfModify,
                                  finished: label.finished, openInApp: openInApp(agent)) { [unowned self] in
             source.opened(agent)
             polling = false

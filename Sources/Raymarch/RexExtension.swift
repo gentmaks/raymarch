@@ -18,8 +18,7 @@ final class RexExtension: LauncherExtension {
         missing: "Rex's command-line tool wasn't found; set extensions.rex.cli", stopped: "Rex isn't running",
         // What the agent is doing, from the title it gave its terminal, and where.
         label: { a in
-            let place = a.cwd.map { ($0 as NSString).lastPathComponent } ?? a.terminal.sessionLabel
-            var l = AgentLabel(title: "\(a.title ?? a.app) · \(place)", app: a.app, status: a.state, place: a.terminal.sessionLabel)
+            var l = AgentLabel(title: a.title ?? a.app, dir: a.cwd.map { AgentRows.folder($0) } ?? a.terminal.sessionLabel, app: a.app, status: a.state, place: a.terminal.sessionLabel)
             if let run = SelfModifyWatch.shared.runs.run(a.terminal.blockID) {
                 l.selfModify = run.kind == nil
                 if run.finished { l.finished = run.task }

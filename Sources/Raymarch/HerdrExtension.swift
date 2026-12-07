@@ -16,8 +16,10 @@ final class HerdrExtension: LauncherExtension {
         // What the agent is doing, from the title it gave its terminal, and where.
         label: { a in
             let space = a.place.components(separatedBy: " / ").first ?? ""
-            let place = space.isEmpty ? a.cwd.map { ($0 as NSString).lastPathComponent } ?? a.address : space
-            return AgentLabel(title: [a.title ?? a.app, place, a.machine].compactMap { $0 }.joined(separator: " · "),
+            // The space is in the title only when it says more than the folder on the right.
+            let named = space.isEmpty || space == a.cwd.map({ ($0 as NSString).lastPathComponent }) ? nil : space
+            return AgentLabel(title: [a.title ?? a.app, named, a.machine].compactMap { $0 }.joined(separator: " · "),
+                              dir: a.cwd.map { AgentRows.folder($0) } ?? (space.isEmpty ? a.address : space),
                               app: a.app, status: a.status, place: a.place)
         },
         fetch: { [unowned self] in
