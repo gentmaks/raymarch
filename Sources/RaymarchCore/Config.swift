@@ -366,6 +366,7 @@ public struct Config {
     "airdrop:clipboard" = "doc.on.clipboard"
     "airdrop:send" = "airplayaudio"
     "airdrop:receive" = "tray.and.arrow.down"
+    "wifi:join" = "wifi"
 
     # Extensions: optional features, each under [extensions.<name>] and off unless enabled = true.
     # Their commands are listed with the others as "<extension>:<command>", e.g. "keepassxc:search",
@@ -524,6 +525,15 @@ public struct Config {
     # files received with AirDrop, newest first; Enter shows one in Finder.
     [extensions.airdrop]
     enabled = true
+
+    # Wi-Fi: wifi:join lists the networks in range: the connected one first, then saved ones, then the
+    # strongest. Type to search them. Enter joins an open or saved network at once; for another it opens
+    # a view that takes the password: type it and press Enter. The password shows while you type it.
+    # macOS gives network names only with Location Services permission, asked for the first time.
+    [extensions.wifi]
+    enabled = false
+    refresh = 10         # seconds between scans while the list is open; 0 = scan once
+    placeholder = "join a network"
 
     # Speech to text with NVIDIA Parakeet on device, through raymarch-transcribe (a separate project;
     # make install there). transcribe:record records while its hotkey (F5) is held; letting go
