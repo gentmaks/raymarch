@@ -275,7 +275,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         if a.eye {
             let eh = (fieldHeight * 1.1).rounded(), ew = (eh * EyeView.aspect).rounded()
             eye.frame = NSRect(x: a.width - pad * 1.5 - ew, y: ((headerHeight - eh) / 2).rounded(), width: ew, height: eh)
-            eye.style(lid: NSColor(a.accent), iris: NSColor(a.background).withAlphaComponent(1), pupil: NSColor(a.foreground))
+            eye.style(color: NSColor(a.dimmed), hole: NSColor(a.background).withAlphaComponent(1))
             root.addSubview(eye)
             fieldWidth -= ew + pad
         }
