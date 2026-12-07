@@ -72,8 +72,10 @@ public struct Config {
         public var showIcons: Bool
         /// An eye at the right of the search bar, in the dimmed color; its iris and pupil follow the mouse pointer.
         public var eye: Bool
-        /// The eye's color while transcribe records and transcribes; it glows in it. nil = it stays dimmed.
+        /// The pupil's color while transcribe records and transcribes; it glows in it. nil = no change.
         public var eyeRecording: RGBA?
+        /// The same for transcribe:record_send; the pupil goes from one color to the other gently. nil = eyeRecording.
+        public var eyeSending: RGBA?
         /// The bar along the bottom showing the actions shortcut and messages.
         public var footer: Bool
         /// An agent's terminal preview scales its text so the widest line fills the preview, up to fontSize.
@@ -236,7 +238,8 @@ public struct Config {
     glass = false        # liquid glass behind the window, tinted with background (blur before macOS 26)
     show_icons = true
     eye = true           # an eye at the right of the search bar, in dimmed: iris and pupil follow the mouse pointer; false = no eye
-    eye_recording = "#ff3b30" # the eye glows in this color while transcribe records and transcribes; empty = no change
+    eye_recording = "#66aaff" # the pupil glows in this color while transcribe records and transcribes, as the hexagon does; empty = no change
+    eye_sending = "#ff3b30" # the same for transcribe:record_send: the pupil goes gently from one color to the other; empty = eye_recording
     footer = true        # bar along the bottom: messages and the actions shortcut
     terminal_fit = true  # agent terminal previews scale text to fill their width, up to font_size; false = fixed small text
     actions_menu = "right" # corner the actions and hotkey popups open in: left or right
@@ -581,6 +584,7 @@ public struct Config {
         let accent = try color("accent")
         let symbols = try get("appearance", "symbols", \.string)
         let eyeRecording = try get("appearance", "eye_recording", \.string)
+        let eyeSending = try get("appearance", "eye_sending", \.string)
         search = Search(
             paths: try strings("search", "paths"),
             maxDepth: try get("search", "max_depth", \.int),
@@ -615,6 +619,7 @@ public struct Config {
             showIcons: try get("appearance", "show_icons", \.bool),
             eye: try get("appearance", "eye", \.bool),
             eyeRecording: eyeRecording.isEmpty ? nil : try RGBA(hex: eyeRecording),
+            eyeSending: eyeSending.isEmpty ? nil : try RGBA(hex: eyeSending),
             footer: try get("appearance", "footer", \.bool),
             terminalFit: try get("appearance", "terminal_fit", \.bool),
             actionsMenu: try { () throws -> String in

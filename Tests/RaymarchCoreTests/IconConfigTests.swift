@@ -30,9 +30,10 @@ import Testing
     }
 
     @Test func eyeRecordingColor() throws {
-        #expect(Config.standard.appearance.eyeRecording == (try RGBA(hex: "#ff3b30")))
-        let c = try Config.parse("[appearance]\neye = false\neye_recording = \"\"")
-        #expect(!c.appearance.eye && c.appearance.eyeRecording == nil)
+        #expect(Config.standard.appearance.eyeRecording == (try RGBA(hex: "#66aaff")))
+        #expect(Config.standard.appearance.eyeSending == (try RGBA(hex: "#ff3b30")))
+        let c = try Config.parse("[appearance]\neye = false\neye_recording = \"\"\neye_sending = \"\"")
+        #expect(!c.appearance.eye && c.appearance.eyeRecording == nil && c.appearance.eyeSending == nil)
     }
 
     @Test func rejectsUnknownStyle() {

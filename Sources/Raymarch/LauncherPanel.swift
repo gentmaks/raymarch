@@ -278,7 +278,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             let mid = headerInset + searchFont.ascender - searchFont.xHeight / 2
             eye.frame = NSRect(x: a.width - pad * 2 - ew, y: (mid - eh / 2).rounded(), width: ew, height: eh)
             eye.style(color: NSColor(a.dimmed), hole: NSColor(a.background).withAlphaComponent(1),
-                      recording: a.eyeRecording.map { NSColor($0) })
+                      recording: a.eyeRecording.map { NSColor($0) }, sending: a.eyeSending.map { NSColor($0) })
             root.addSubview(eye)
             fieldWidth -= ew + pad
         }
