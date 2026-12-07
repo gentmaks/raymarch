@@ -182,16 +182,26 @@ final class RexExtension: LauncherExtension {
         return String(text.drop { $0 != "\n" }.dropFirst())
     }
 
+    /// The Mac app's client, which shows sessions; -C needs it by ID.
+    nonisolated private static func appClient(_ cli: String) async -> String? {
+        let clients = await rex(cli, ["client", "ls", "--json"])
+        return (try? JSONSerialization.jsonObject(with: clients.data) as? [String: Any])?["clients"]
+            .flatMap { $0 as? [[String: Any]] }?
+            .first { ($0["info"] as? [String: Any])?["kind"] as? String == "app" && ($0["info"] as? [String: Any])?["platform"] as? String == "macos" }?["client_id"] as? String
+    }
+
+    /// Mutes the tab of a window in the Rex app: no sound and no notification from Rex for it.
+    nonisolated static func mute(_ cli: String, window: String) async {
+        guard let app = await appClient(cli) else { return }
+        let r = await rex(cli, ["-C", app, "do", "client.tab.mute", "muted=true", "window_id=\(window)"])
+        if !r.ok { NSLog("raymarch: rex: tab not muted") }
+    }
+
     /// Brings Rex forward on the agent's session, tab and pane.
     private func show(_ t: RexAgents.Terminal) {
         guard let cli else { return }
         Task {
-            // The Mac app's client, which shows sessions; -C needs it by ID.
-            let clients = await Self.rex(cli, ["client", "ls", "--json"])
-            let app = (try? JSONSerialization.jsonObject(with: clients.data) as? [String: Any])?["clients"]
-                .flatMap { $0 as? [[String: Any]] }?
-                .first { ($0["info"] as? [String: Any])?["kind"] as? String == "app" && ($0["info"] as? [String: Any])?["platform"] as? String == "macos" }?["client_id"] as? String
-            if let app {
+            if let app = await Self.appClient(cli) {
                 _ = await Self.rex(cli, ["-C", app, "do", "session.select", "session_id=\(t.sessionID)", "window_id=\(t.windowID)"])
             }
             _ = await Self.rex(cli, ["focus", "-s", t.sessionID, t.blockID])

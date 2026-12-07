@@ -34,6 +34,7 @@ final class RaymarchExtension: LauncherExtension {
     /// The self_modify_* settings.
     private struct SelfModify {
         var dir = "", rex = "", command = "claude", model = "", effort = "", permissionMode = "", context = ""
+        var mute = false
     }
 
     /// Where this build's source was, three levels up from this file.
@@ -59,7 +60,8 @@ final class RaymarchExtension: LauncherExtension {
                                 command: try s.string("self_modify_command"), model: try s.string("self_modify_model"),
                                 effort: try s.string("self_modify_effort"),
                                 permissionMode: try s.string("self_modify_permission_mode"),
-                                context: try s.string("self_modify_context"))
+                                context: try s.string("self_modify_context"),
+                                mute: try s.bool("self_modify_mute"))
         homeDir = try s.path("home_agent_dir")
         homeContext = try s.string("home_agent_context")
         SelfModifyWatch.shared.notify = try s.bool("self_modify_notify")
@@ -141,6 +143,7 @@ final class RaymarchExtension: LauncherExtension {
             SelfModifyWatch.shared.started(waking, pane: pane)
             // The watch follows the agent's pane, which keeps its ID if its tab moves to another session.
             if let pane { SelfModifyWatch.shared.add(pane: pane, task: task) }
+            if r.ok, s.mute, let window = Self.window(r.data) { await RexExtension.mute(rex, window: window) }
             guard let self, !r.ok else { return }
             failSelfModify("Rex didn't start the agent: " + String(decoding: r.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
@@ -148,9 +151,15 @@ final class RaymarchExtension: LauncherExtension {
 
     /// The first pane of a session `rex new --json` made.
     private static func pane(_ data: Data) -> String? {
+        (firstWindow(data)?["block_ids"] as? [String])?.first
+    }
+
+    /// The first window of that session.
+    private static func window(_ data: Data) -> String? { firstWindow(data)?["window_id"] as? String }
+
+    private static func firstWindow(_ data: Data) -> [String: Any]? {
         let made = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let windows = made?["initial_windows"] as? [[String: Any]]
-        return (windows?.first?["block_ids"] as? [String])?.first
+        return (made?["initial_windows"] as? [[String: Any]])?.first
     }
 
     /// The agent's command line: the self_modify_* settings, the context, then the task.
