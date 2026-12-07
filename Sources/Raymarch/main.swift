@@ -3,6 +3,12 @@ import RaymarchCore
 
 let args = CommandLine.arguments.dropFirst()
 
+// macOS AutoFill (passwords, one-time codes) keeps a window of its own under every focused text field.
+// When it shows over the search field, it is a blank rounded rectangle on top of the rows. Raymarch has
+// no field AutoFill can fill, so AppKit's AutoFill heuristics are off for the whole app. AppKit reads
+// this once, so it is set before the app starts.
+UserDefaults.standard.register(defaults: ["NSAutoFillHeuristicsEnabled": false])
+
 if args.contains("--help") {
     print("usage: raymarch [--check | --show | --snapshot FILE | --bench | --icon FILE | --icon-sheet FILE | --iconset DIR]\n  --check       validate the config and exit\n  --show        open the launcher immediately\n  --snapshot    render the launcher to a PNG and exit\n  --bench       time searching, typing, moving the selection and opening, then exit\n  --icon        render the configured app icon to a 1024px PNG and exit\n  --icon-sheet  render every icon style to one PNG and exit\n  --iconset     write the configured icon as an .iconset directory (for iconutil) and exit")
     exit(0)
