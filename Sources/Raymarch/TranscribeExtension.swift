@@ -6,6 +6,8 @@ import RaymarchCore
 /// it into the frontmost app. Run from the launcher it starts, and its row at the top stops it.
 /// transcribe:record_send does the same, then presses Return, so the text is sent at once. While recording,
 /// pressing Hyper turns it into record_send; letting go turns it back.
+/// While a record hotkey is held, cancel_key (Escape) stops and discards the recording, and copy_key (C)
+/// stops, transcribes and only copies the text.
 /// transcribe:history lists past transcriptions; transcribe:paste_last pastes the newest one.
 @MainActor
 final class TranscribeExtension: LauncherExtension {
@@ -22,6 +24,16 @@ final class TranscribeExtension: LauncherExtension {
     private var removeFillers = true, serverRemovesFillers = true
     /// The recording was started by transcribe:record_send: press Return after pasting.
     private var submit = false
+    /// cancel_key and copy_key: only the key counts; the modifiers are those held at the time.
+    private var cancelKey: KeyCombo?, copyKey: KeyCombo?
+    /// The recording was started by a hotkey that is held, so cancel_key and copy_key work.
+    private var heldStart = false
+    /// The recording was stopped by copy_key: copy the text, no paste.
+    private var copyOnly = false
+    /// cancel_key and copy_key as global hotkeys while recording, with the modifiers held then
+    /// (heldKeyMods; nil = not registered): Carbon matches modifiers exactly, and Hyper can come and go.
+    private var heldKeys: [HotKey] = []
+    private var heldKeyMods: Modifiers?
 
     /// pasting: the text is here and on its way into the app; the hexagon stays until the keys are out.
     private enum Recording { case idle, starting, recording, transcribing, pasting }
@@ -73,11 +85,17 @@ final class TranscribeExtension: LauncherExtension {
         let vocabularyChanged = json != vocabulary
         vocabulary = json
         removeFillers = try s.bool("remove_fillers")
+        cancelKey = try Self.key(s.string("cancel_key"))
+        copyKey = try Self.key(s.string("copy_key"))
         if sounds { for name in Self.soundNames { _ = NSSound(named: name) } }   // loaded now, not on the first press
         if let exe = executable, [exe] + serveArgs != serverArgs { stopServer() }
         if server != nil, vocabularyChanged { sendVocabulary() }   // no restart: the models stay loaded
         sendFillers()
         startServer()
+    }
+
+    private static func key(_ name: String) throws -> KeyCombo? {
+        name.trimmingCharacters(in: .whitespaces).isEmpty ? nil : try KeyCombo(parsing: name)
     }
 
     private func sendVocabulary() { _ = send("vocabulary " + vocabulary) }
@@ -117,7 +135,7 @@ final class TranscribeExtension: LauncherExtension {
 
     private func toggle(submit: Bool = false) {
         switch recording {
-        case .idle: self.submit = submit; unsentAt = nil; start()
+        case .idle: self.submit = submit; unsentAt = nil; heldStart = HotKey.anyHeld; start()
         // The other of record and record_send while recording: a key repeat after Hyper went down or up.
         case .starting, .recording: if submit != self.submit { setSubmit(submit) } else { stop() }
         case .transcribing, .pasting: break
@@ -142,9 +160,11 @@ final class TranscribeExtension: LauncherExtension {
         case .starting, .recording:
             guard hyperTimer == nil else { return }
             hyperHeld = Self.hyperDown
+            watchHeldKeys()
             hyperTimer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    self.watchHeldKeys()
                     let down = Self.hyperDown
                     if down != self.hyperHeld { self.hyperHeld = down; self.setSubmit(down) }
                 }
@@ -152,7 +172,48 @@ final class TranscribeExtension: LauncherExtension {
         case .idle, .transcribing, .pasting:
             hyperTimer?.invalidate()
             hyperTimer = nil
+            heldKeys = []
+            heldKeyMods = nil
         }
+    }
+
+    /// Registers cancel_key and copy_key with the modifiers held now, again when those change.
+    private func watchHeldKeys() {
+        guard heldStart, cancelKey != nil || copyKey != nil else { return }
+        let flags = NSEvent.modifierFlags
+        var mods: Modifiers = []
+        if flags.contains(.command) { mods.insert(.command) }
+        if flags.contains(.option) { mods.insert(.option) }
+        if flags.contains(.control) { mods.insert(.control) }
+        if flags.contains(.shift) { mods.insert(.shift) }
+        guard mods != heldKeyMods else { return }
+        heldKeyMods = mods
+        heldKeys = []
+        if let k = cancelKey, let hk = HotKey(combo: KeyCombo(keyCode: k.keyCode, modifiers: mods), action: { [weak self] in self?.cancel() }) {
+            heldKeys.append(hk)
+        }
+        if let k = copyKey, let hk = HotKey(combo: KeyCombo(keyCode: k.keyCode, modifiers: mods), action: { [weak self] in self?.stopAndCopy() }) {
+            heldKeys.append(hk)
+        }
+    }
+
+    /// cancel_key: stops and discards the recording.
+    private func cancel() {
+        guard recording == .starting || recording == .recording else { return }
+        _ = send("cancel")
+        unsentAt = nil
+        recording = .idle
+        host.refresh("apps")
+        play("Funk")
+    }
+
+    /// copy_key: stops and transcribes; the text is only copied.
+    private func stopAndCopy() {
+        guard recording == .starting || recording == .recording else { return }
+        copyOnly = true
+        submit = false
+        unsentAt = nil
+        stop()
     }
 
     /// The record hotkey was let go.
@@ -273,6 +334,7 @@ final class TranscribeExtension: LauncherExtension {
         startServer()
         guard send("start") else { fail("could not start raymarch-transcribe"); return }
         failure = nil
+        copyOnly = false
         recording = .starting
         host.refresh("apps")
     }
@@ -287,12 +349,13 @@ final class TranscribeExtension: LauncherExtension {
         host.refresh("apps")
         // After the stop is sent: reading a large clipboard runs beside the transcription, not after it.
         let pb = NSPasteboard.general
-        savedClipboard = paste ? (pb.changeCount, Self.snapshot(pb)) : nil
+        savedClipboard = paste && !copyOnly ? (pb.changeCount, Self.snapshot(pb)) : nil
     }
 
     private func handle(_ e: Transcripts.ServerEvent) {
         switch e.event {
         case "live":
+            guard recording != .idle else { return }   // cancelled before the microphone was live
             if recording == .starting { recording = .recording; host.refresh("apps") }
             play("Tink")
         case "done":
@@ -307,6 +370,15 @@ final class TranscribeExtension: LauncherExtension {
                 return
             }
             if case .loaded = history { history = .loading }
+            if copyOnly {
+                copyOnly = false
+                recording = .idle
+                host.refresh("apps")
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                pb.setString(text, forType: .string)
+                return
+            }
             // The hexagon stays until the keys are out (cmd+v 0.05 s after the paste, Return 0.15 s), then
             // fades while the app shows the text: no gap between the two.
             recording = paste ? .pasting : .idle
@@ -346,7 +418,7 @@ final class TranscribeExtension: LauncherExtension {
         }
     }
 
-    private static let soundNames = ["Tink", "Pop", "Blow", "Basso"]
+    private static let soundNames = ["Tink", "Pop", "Blow", "Basso", "Funk"]
 
     private func play(_ sound: String) {
         guard sounds, let s = NSSound(named: sound)?.copy() as? NSSound else { return }

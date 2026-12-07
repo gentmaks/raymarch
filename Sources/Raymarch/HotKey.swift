@@ -13,6 +13,8 @@ final class HotKey {
     /// Hotkeys currently held down. Holding a hotkey makes the system repeat its press events;
     /// only the first press of each hold runs the action, so the panel doesn't flicker open and shut.
     private static var held: Set<UInt32> = []
+    /// A hotkey is held down now.
+    static var anyHeld: Bool { !held.isEmpty }
 
     /// `release` runs when the key is let go after a press that ran `action`.
     init?(combo: KeyCombo, release: (() -> Void)? = nil, action: @escaping () -> Void) {

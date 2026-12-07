@@ -36,6 +36,7 @@ import Testing
         #expect(try t.string("cli") == "" && t.bool("paste") && t.bool("sounds") && t.string("device") == "builtin")
         #expect(try t.strings("vocabulary").isEmpty)
         #expect(try t.bool("remove_fillers"))
+        #expect(try KeyCombo(parsing: t.string("cancel_key")).keyCode == 53 && KeyCombo(parsing: t.string("copy_key")).keyCode == 8)
         #expect(Config.standard.commandSymbols["transcribe:record"] == "mic")
         #expect(Config.standard.commandHotkeys["transcribe:record"]?.isFunctionKey == true)
         #expect(Config.standard.commandHotkeys["transcribe:paste_last"]?.modifiers == [.command, .option])

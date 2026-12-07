@@ -515,6 +515,8 @@ public struct Config {
     # transcribes, copies and pastes. From the launcher it starts, and its row at the top stops it.
     # transcribe:record_send does the same, then presses Return, so the text is sent at once.
     # While recording, pressing Hyper (⌃⌥⇧⌘) turns it into record_send; letting go of Hyper turns it back.
+    # While a record hotkey is held, cancel_key (Escape) stops and discards the recording, and copy_key (C)
+    # stops, transcribes and only copies the text: no paste, and the text stays on the clipboard.
     # transcribe:history lists past transcriptions; Enter pastes one. transcribe:paste_last (⌥⌘V)
     # pastes the newest.
     [extensions.transcribe]
@@ -533,6 +535,8 @@ public struct Config {
     # ("stormy seas" → "StormySeas"). Real words that sound alike can be pulled too ("herder" → "Herdr").
     vocabulary = []      # e.g. ["Raymarch", "Talthybius", "Typst"]
     remove_fillers = true  # remove um, uh, er, ah, hmm and mm, with their comma or full stop; false keeps them
+    cancel_key = "escape"  # while a record hotkey is held: stop and discard the recording; "" = none
+    copy_key = "c"         # while a record hotkey is held: stop, transcribe and only copy the text, no paste; "" = none
 
     # Shortcuts that open apps outside Raymarch are shown next to the app as key caps, so you learn them.
     # They are reminders only: Raymarch never registers them.
