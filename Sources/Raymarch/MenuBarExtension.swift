@@ -52,7 +52,10 @@ final class MenuBarExtension: LauncherExtension {
     }
 
     var commands: [Command] {
-        [Command(id: "search", title: "search") { [unowned self] in
+        [Command(id: "search", title: "search", withText: { [unowned self] in
+            read()
+            host.show(mode, $0)
+        }) { [unowned self] in
             read()
             host.present(mode, "")
         }]

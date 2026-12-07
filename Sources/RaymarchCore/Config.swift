@@ -37,6 +37,8 @@ public struct Config {
         public var keepQuery: Bool
         /// Saved links can have aliases: `alias address` saves one, and the alias finds the link.
         public var linkAliases: Bool
+        /// Command ids listed last in the root search for any typed text, also text that matches nothing.
+        public var fallbacks: [String]
     }
 
     public struct Appearance {
@@ -212,6 +214,12 @@ public struct Config {
     # alias to find the link; with exactly the alias typed, the link is first, so Enter opens it.
     # false = the alias is not used.
     link_aliases = true
+    # Commands (by id) that are always listed last when text is typed, also when nothing matches, e.g.
+    # ["raymarch:self_modify", "dictionary:search", "menu_bar:search"]. Enter on one gives it the typed
+    # text if it takes text: self_modify starts the agent on it, the others open with it as their search.
+    # A command the text matches stays in its place and is not listed twice. A command of an extension
+    # that is off is left out.
+    fallbacks = []
 
     # Colors are #RRGGBB or #RRGGBBAA.
     [appearance]
@@ -612,7 +620,8 @@ public struct Config {
             rankByUsage: try get("search", "rank_by_usage", \.bool),
             agentsLast: try get("search", "agents_last", \.bool),
             keepQuery: try get("search", "keep_query", \.bool),
-            linkAliases: try get("search", "link_aliases", \.bool)
+            linkAliases: try get("search", "link_aliases", \.bool),
+            fallbacks: try strings("search", "fallbacks")
         )
         appearance = Appearance(
             width: try num("width"),

@@ -42,6 +42,9 @@ import Testing
         #expect(!c.search.keepQuery)
         #expect(try Config.parse("[search]\nkeep_query = true").search.keepQuery)
         #expect(c.appearance.font == "Menlo")
+        #expect(c.search.fallbacks.isEmpty)
+        #expect(try Config.parse("[search]\nfallbacks = [\"dictionary:search\"]").search.fallbacks == ["dictionary:search"])
+        #expect(throws: (any Error).self) { try Config.parse("[search]\nfallbacks = [1]") }
     }
 
     @Test func userValuesOverrideDefaults() throws {

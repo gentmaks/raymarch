@@ -447,6 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 URL(string: link).map { urlItem($0, saved: true) }
             }
             let trail = blank ? [] : saved + activeExtensions.flatMap { $0.trail(for: q) } + activeExtensions.flatMap { $0.last(for: q) }
+                + fallbackRows(catalog, typed: q, except: found)
             return PanelResults(count: lead.count + found.count + trail.count) { [unowned self] i in
                 if i < lead.count { return lead[i] }
                 if i >= lead.count + found.count { return trail[i - lead.count - found.count] }
@@ -456,6 +457,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 catalog.rows.made[hit] = row
                 return row
             }
+        }
+    }
+
+    /// search.fallbacks: the rows of its commands, for the end of the list. A command already in `found`
+    /// (the text matches it) has its row there, so it gets none here.
+    private func fallbackRows(_ catalog: Catalog, typed: String, except found: [Int]) -> [PanelItem] {
+        var seen = Set<Int>()
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return config.search.fallbacks.compactMap { id in
+            guard let hit = catalog.keys.firstIndex(of: "command:" + id), seen.insert(hit).inserted,
+                  !found.contains(hit) else { return nil }
+            return item(for: catalog.hits[hit], key: catalog.keys[hit], typed: text)
         }
     }
 
@@ -469,8 +482,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private var badgePaths: [String: String?] = [:]
 
-    /// The row for an app or a command; `key` is what a launch is counted under.
-    private func item(for hit: Hit, key: String) -> PanelItem {
+    /// The row for an app or a command; `key` is what a launch is counted under. With `typed` (a fallback
+    /// row), a command that takes text gets that text, and closes the launcher itself if it should.
+    private func item(for hit: Hit, key: String, typed: String? = nil) -> PanelItem {
         switch hit {
         case .app(let entry):
             return PanelItem(title: entry.name, iconPath: entry.path, kind: .application,
@@ -488,9 +502,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return PanelItem(title: c.title, iconPath: nil, symbol: config.commandSymbols[c.id] ?? "?",
                              kind: .command,
                              shortcut: (hotkey(for: .command(c.id)) ?? config.launcherHotkeys[c.id])?.symbols,
-                             hotkeyTarget: .command(c.id), keepsOpen: c.keepsOpen) { [unowned self] in
+                             hotkeyTarget: .command(c.id),
+                             keepsOpen: c.keepsOpen || (typed != nil && c.withText != nil)) { [unowned self] in
                 recordLaunch(key)
-                c.run()
+                if let typed, let withText = c.withText { withText(typed) } else { c.run() }
             }
         }
     }
