@@ -92,6 +92,8 @@ public struct Config {
         public var close: [KeyCombo]
         /// Clear the search text; with none, the key does its other action.
         public var clear: [KeyCombo]
+        /// In a submenu: go up one level with the search text cleared, before clear and close.
+        public var back: [KeyCombo]
         /// Open the actions menu for the selected item.
         public var actions: [KeyCombo]
         /// Skip the menu and record a hotkey for the selected item.
@@ -254,6 +256,9 @@ public struct Config {
     # Clear the search text, typed or not (kept text, text a submenu opens with). With no text the key
     # does its other action, so clear = ["escape"] clears first and closes (or goes back) second.
     clear = []
+    # In a submenu, go up one level at once, with the search text cleared. It comes before clear and close:
+    # with clear = ["escape"], back = ["escape"] makes escape clear first only in the root search.
+    back = []
     actions = ["cmd+k"]      # menu of actions for the selected item
     set_hotkey = ["cmd+b"]   # record a global hotkey for the selected item, skipping the menu
     quit = ["cmd+q"]         # quit the selected app if it is running
@@ -652,6 +657,7 @@ public struct Config {
             launch: try combos("launch"),
             close: try combos("close"),
             clear: try combos("clear"),
+            back: try combos("back"),
             actions: try combos("actions"),
             setHotkey: try combos("set_hotkey"),
             quit: try combos("quit"),

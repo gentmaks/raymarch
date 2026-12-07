@@ -1089,7 +1089,8 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             break
         }
         if onLauncherHotkey(combo) { return nil }
-        if k.clear.contains(combo), !query.isEmpty { setQuery("") }
+        if k.back.contains(combo), let back = mode.onClose { back() }
+        else if k.clear.contains(combo), !query.isEmpty { setQuery("") }
         else if k.actions.contains(combo) {
             guard !results.isEmpty else { return nil }
             overlay = .actions

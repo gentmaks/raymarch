@@ -88,6 +88,8 @@ import Testing
 
     @Test func clearKeybind() throws {
         #expect(Config.standard.keybinds.clear.isEmpty)
+        #expect(Config.standard.keybinds.back.isEmpty)
+        #expect(try Config.parse("[keybinds]\nback = [\"escape\"]").keybinds.back == [try KeyCombo(parsing: "escape")])
         #expect(try Config.parse("[keybinds]\nclear = [\"escape\"]").keybinds.clear == [try KeyCombo(parsing: "escape")])
     }
 
