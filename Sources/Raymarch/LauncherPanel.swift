@@ -77,8 +77,6 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     private(set) var query = ""
     /// The root search text when the panel last closed, for search.keep_query.
     private(set) var keptQuery = ""
-    /// True when the user changed the search text since the panel opened; the clear keybind clears only then.
-    private var queryEdited = false
     private var selected = 0
     /// Index of the first result shown; the visible rows are a window onto `results`.
     private var offset = 0
@@ -940,7 +938,6 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         // A panel got ready while hidden already has this text, and its editor is left alone.
         if self.query != query { field.stringValue = query }
         self.query = query
-        queryEdited = false
         results = mode.search(query)
         selected = 0
         offset = 0
@@ -1092,7 +1089,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             break
         }
         if onLauncherHotkey(combo) { return nil }
-        if k.clear.contains(combo), queryEdited, !query.isEmpty { queryEdited = false; setQuery("") }
+        if k.clear.contains(combo), !query.isEmpty { setQuery("") }
         else if k.actions.contains(combo) {
             guard !results.isEmpty else { return nil }
             overlay = .actions
@@ -1274,7 +1271,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         (field.currentEditor() as? NSTextView)?.insertionPointColor = NSColor(config.appearance.foreground)
     }
 
-    func controlTextDidChange(_ obj: Notification) { queryEdited = true; requery() }
+    func controlTextDidChange(_ obj: Notification) { requery() }
 
     /// Re-runs the search for the current text, e.g. after typing or a rescan.
     /// Replaces the search text and searches again, e.g. clearing a brew command once it starts.
