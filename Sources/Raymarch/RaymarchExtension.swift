@@ -123,7 +123,7 @@ final class RaymarchExtension: LauncherExtension {
     }
 
     /// Starts the agent in a new Rex session in Raymarch's source, then goes back to the root search,
-    /// where the agent shows while it works if the rex extension is on.
+    /// where the agent shows at once, and while it works, if the rex extension is on.
     private func startSelfModify(_ task: String) {
         let s = selfModify
         let dir = s.dir.isEmpty ? Self.builtFrom : s.dir
@@ -134,33 +134,23 @@ final class RaymarchExtension: LauncherExtension {
             return failSelfModify("Rex's command-line tool wasn't found; set extensions.raymarch.self_modify_rex")
         }
         let context = s.context + "\nRaymarch's source: \(dir). The user's config file: \(ConfigLocation.url.path)."
-        let waking = SelfModifyWatch.shared.starting(task, home: false)
+        let waking = SelfModifyWatch.shared.starting(task, app: Self.program(s), dir: dir, home: false)
         host.root("")
         Task { [weak self] in
             let r = await Subprocess.run(rex, ["new", "self-modify", "--cwd", dir, "--interactive", "--json", "--"]
                                          + Self.agent(s, context: context, task: task), errors: true)
-            let pane = r.ok ? Self.pane(r.data) : nil
-            SelfModifyWatch.shared.started(waking, pane: pane)
+            let made = r.ok ? RexAgents.terminal(new: r.data, label: "self-modify") : nil
             // The watch follows the agent's pane, which keeps its ID if its tab moves to another session.
-            if let pane { SelfModifyWatch.shared.add(pane: pane, task: task) }
-            if r.ok, s.mute, let window = Self.window(r.data) { await RexExtension.mute(rex, window: window) }
+            if let made { SelfModifyWatch.shared.add(pane: made.blockID, task: task) }
+            SelfModifyWatch.shared.started(waking, terminal: made)
+            if s.mute, let made { await RexExtension.mute(rex, window: made.windowID) }
             guard let self, !r.ok else { return }
             failSelfModify("Rex didn't start the agent: " + String(decoding: r.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
 
-    /// The first pane of a session `rex new --json` made.
-    private static func pane(_ data: Data) -> String? {
-        (firstWindow(data)?["block_ids"] as? [String])?.first
-    }
-
-    /// The first window of that session.
-    private static func window(_ data: Data) -> String? { firstWindow(data)?["window_id"] as? String }
-
-    private static func firstWindow(_ data: Data) -> [String: Any]? {
-        let made = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (made?["initial_windows"] as? [[String: Any]])?.first
-    }
+    /// The agent's program by name, as its row shows it until Rex reports it.
+    private static func program(_ s: SelfModify) -> String { (s.command as NSString).lastPathComponent }
 
     /// The agent's command line: the self_modify_* settings, the context, then the task.
     private static func agent(_ s: SelfModify, context: String, task: String) -> [String] {
@@ -203,13 +193,13 @@ final class RaymarchExtension: LauncherExtension {
         }
         let args = ["new", "home", "--cwd", dir, "--interactive", "--json", "--"]
             + Self.agent(selfModify, context: homeContext, task: task)
-        let waking = SelfModifyWatch.shared.starting(task, home: true)
+        let waking = SelfModifyWatch.shared.starting(task, app: Self.program(selfModify), dir: dir, home: true)
         host.root("")
         Task { [weak self] in
             let r = await Subprocess.run(rex, args, errors: true)
-            let pane = r.ok ? Self.pane(r.data) : nil
-            SelfModifyWatch.shared.started(waking, pane: pane)
-            if let pane { SelfModifyWatch.shared.add(pane: pane, task: task, kind: "home") }
+            let made = r.ok ? RexAgents.terminal(new: r.data, label: "home") : nil
+            if let made { SelfModifyWatch.shared.add(pane: made.blockID, task: task, kind: "home") }
+            SelfModifyWatch.shared.started(waking, terminal: made)
             guard let self, !r.ok else { return }
             failHome("Rex didn't start the agent: " + String(decoding: r.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }

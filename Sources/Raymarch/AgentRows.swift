@@ -93,10 +93,16 @@ final class AgentList<Agent: Sendable> {
         var opened: (Agent) -> Void = { _ in }
         /// Closes the agent's pane in its app; nil when the app can't.
         var close: ((Agent) -> Void)? = nil
+        /// The fetched agents with the ones the source knows before a fetch reports them: ones just started.
+        var merge: ([Agent]) -> [Agent] = { $0 }
+        /// An agent is starting: fetch every `quickInterval` until a fetch reports it.
+        var hurry: () -> Bool = { false }
     }
 
     /// Seconds between fetches while the launcher shows the agents.
     var interval = 2.0
+    /// The same while the source is in a hurry.
+    var quickInterval = 0.4
     /// Agents are rows of the root search instead of a list behind "<id>:agents".
     var inRoot = true
 
@@ -121,8 +127,8 @@ final class AgentList<Agent: Sendable> {
         case failed(String)
     }
     private var state = State.loading
-    /// The agents as of the last fetch; empty before one.
-    var loaded: [Agent] { if case .loaded(let f) = state { f.agents } else { [] } }
+    /// What the last fetch gave, before `Source.merge`; nil before one and after one that failed.
+    private var fetched: [Agent]?
     private var polling = false
     private var loading = false
     private var modeName: String { source.id + "-agents" }
@@ -130,6 +136,15 @@ final class AgentList<Agent: Sendable> {
     init(host: ExtensionHost, source: Source) {
         self.host = host
         self.source = source
+    }
+
+    /// The agents `Source.merge` adds changed (one was asked for, or Rex made its pane): they show at
+    /// once, before the next fetch.
+    func sourceChanged() {
+        let agents = source.merge(fetched ?? [])
+        if fetched != nil || !agents.isEmpty { state = .loaded(Loaded(agents, label: source.label)) }
+        host.refresh(modeName)
+        if inRoot { host.refresh(AgentRows.rootMode) }
     }
 
     /// Stops fetching: the launcher closed, or the extension was turned off.
@@ -295,13 +310,17 @@ final class AgentList<Agent: Sendable> {
             let agents = await fetch()
             guard let self else { return }
             loading = false
-            let label = source.label
-            state = agents.map { .loaded(Loaded($0, label: label)) } ?? .failed(source.stopped)
+            fetched = agents
+            let shown = source.merge(agents ?? [])
+            state = agents == nil && shown.isEmpty ? .failed(source.stopped) : .loaded(Loaded(shown, label: source.label))
             host.refresh(modeName)
             if inRoot { host.refresh(AgentRows.rootMode) }
-            // Keep the list current while it is open.
-            guard polling else { return }
-            try? await Task.sleep(for: .seconds(interval))
+            // Keep the list current while it is open; the wait is in steps, so a hurry that starts in it cuts it short.
+            var waited = 0.0
+            while polling, waited < (source.hurry() ? min(interval, quickInterval) : interval) {
+                try? await Task.sleep(for: .milliseconds(100))
+                waited += 0.1
+            }
             if polling { load() }
         }
     }

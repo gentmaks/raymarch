@@ -31,33 +31,52 @@ final class SelfModifyWatch: NSObject, UNUserNotificationCenterDelegate {
         if canNotify { UNUserNotificationCenter.current().delegate = self }
     }
 
-    /// An agent asked for and not yet at work in Rex: shown at once as waking up, so the launcher
-    /// answers before Rex has started it. `pane` is known once Rex made it.
+    /// An agent asked for and not yet at work in Rex: `agent` is how it reads until Rex reports it, so
+    /// its row shows at once, at work on its task. Its terminal is a stand-in until Rex made one.
     struct Pending {
         let id: Int, task: String, home: Bool, since: Date
-        var pane: String?
+        var agent: RexAgents.Agent
     }
     private(set) var pending: [Pending] = []
     private var nextPending = 0
+    /// `pending` changed; set by the rex extension, which shows them.
+    var pendingChanged: () -> Void = {}
 
-    func starting(_ task: String, home: Bool) -> Int {
+    /// `app` is the agent's program and `dir` where it runs.
+    func starting(_ task: String, app: String, dir: String, home: Bool) -> Int {
         nextPending += 1
-        pending.append(Pending(id: nextPending, task: task, home: home, since: Date()))
+        pending.append(Pending(id: nextPending, task: task, home: home, since: Date(),
+                               agent: RexAgents.starting(app: app, task: task, cwd: dir, in: nil, id: nextPending)))
+        pendingChanged()
         return nextPending
     }
 
-    /// Rex made the agent's pane, or failed to (nil).
-    func started(_ id: Int, pane: String?) {
-        guard let pane else { pending.removeAll { $0.id == id }; return }
-        if let i = pending.firstIndex(where: { $0.id == id }) { pending[i].pane = pane }
+    /// Rex made the agent's terminal, or failed to (nil).
+    func started(_ id: Int, terminal: RexAgents.Terminal?) {
+        if let terminal, let i = pending.firstIndex(where: { $0.id == id }) {
+            let p = pending[i]
+            pending[i].agent = RexAgents.starting(app: p.agent.app, task: p.task, cwd: p.agent.cwd ?? "", in: terminal, id: id)
+        } else {
+            pending.removeAll { $0.id == id }
+        }
+        pendingChanged()
     }
 
-    /// Drops the waking rows whose agent shows on its own now, by pane: at work, finished, or gone
-    /// quiet for a minute. `states` are the agents' states by pane, as last read.
+    /// The agent asked for in this pane and not yet at work.
+    func pending(pane: String) -> Pending? { pending.first { $0.agent.terminal.blockID == pane } }
+
+    /// Its pane was closed.
+    func dropPending(pane: String) {
+        pending.removeAll { $0.agent.terminal.blockID == pane }
+        pendingChanged()
+    }
+
+    /// Drops the ones Rex reports on its own now, by pane: at work, finished, or gone quiet for a
+    /// minute. `states` are the agents' states by pane, as last read.
     func prunePending(_ states: [String: String]) {
         pending.removeAll { p in
             if Date().timeIntervalSince(p.since) > 60 { return true }
-            guard let pane = p.pane else { return false }
+            let pane = p.agent.terminal.blockID
             if runs.run(pane)?.finished == true { return true }
             return ["working", "running", "blocked"].contains(states[pane] ?? "")
         }

@@ -19,7 +19,10 @@ final class RexExtension: LauncherExtension {
         // What the agent is doing, from the title it gave its terminal, and where.
         label: { a in
             var l = AgentLabel(title: a.title ?? a.app, dir: a.cwd.map { AgentRows.folder($0) } ?? a.terminal.sessionLabel, app: a.app, status: a.state, place: a.terminal.sessionLabel)
-            if let run = SelfModifyWatch.shared.runs.run(a.terminal.blockID) {
+            // One just asked for has its task as its title, and its color from the first moment.
+            if let p = SelfModifyWatch.shared.pending(pane: a.terminal.blockID) {
+                l.selfModify = !p.home
+            } else if let run = SelfModifyWatch.shared.runs.run(a.terminal.blockID) {
                 l.selfModify = run.kind == nil
                 if run.finished { l.finished = run.task }
             }
@@ -38,7 +41,18 @@ final class RexExtension: LauncherExtension {
             return { await Self.output(cli, a.terminal, colors: colors) }
         },
         opened: { SelfModifyWatch.shared.opened($0.terminal.blockID) },
-        close: { [unowned self] in close($0.terminal) }))
+        close: { [unowned self] in
+            close($0.terminal)
+            SelfModifyWatch.shared.dropPending(pane: $0.terminal.blockID)
+        },
+        // Agents asked for and not at work yet come first, in place of what Rex says about their panes so far.
+        merge: { fetched in
+            let w = SelfModifyWatch.shared
+            w.prunePending(Swift.Dictionary(fetched.map { ($0.terminal.blockID, $0.state) }, uniquingKeysWith: { a, _ in a }))
+            let starting = w.pending.map(\.agent), panes = Set(starting.map(\.terminal.blockID))
+            return starting + fetched.filter { !panes.contains($0.terminal.blockID) }
+        },
+        hurry: { !SelfModifyWatch.shared.pending.isEmpty }))
 
     init(host: ExtensionHost) { self.host = host }
 
@@ -46,6 +60,8 @@ final class RexExtension: LauncherExtension {
         known = Set(try s.strings("agents").map { $0.lowercased() })
         cliSetting = try s.path("cli")
         list.interval = max(0.5, try s.double("refresh"))
+        list.quickInterval = max(0.1, try s.double("starting_refresh"))
+        SelfModifyWatch.shared.pendingChanged = { [unowned self] in list.sourceChanged() }
         list.inRoot = try s.bool("in_root")
         colors = try s.bool("colors")
         SelfModifyWatch.shared.show = { [unowned self] in host.root("") }
@@ -62,25 +78,10 @@ final class RexExtension: LauncherExtension {
         list.stop()
         SelfModifyWatch.shared.fetch = nil
         SelfModifyWatch.shared.showAgent = nil
+        SelfModifyWatch.shared.pendingChanged = {}
     }
     var commands: [Command] { list.commands }
-    func lead(for query: String) -> [PanelItem] { waking(query) + list.lead(for: query) }
-
-    /// Agents asked for and not at work yet, shown at once at the top while Rex starts them.
-    private func waking(_ query: String) -> [PanelItem] {
-        let w = SelfModifyWatch.shared
-        guard !w.pending.isEmpty, list.inRoot, !AgentRows.hidden,
-              query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        w.prunePending(Swift.Dictionary(list.loaded.map { ($0.terminal.blockID, $0.state) }, uniquingKeysWith: { a, _ in a }))
-        return w.pending.map { p in
-            var item = PanelItem(title: "Waking agent: \(p.task)", iconPath: nil, symbol: "ellipsis.circle",
-                                 image: HarnessLogo.image(for: "claude"),
-                                 kind: ItemKind(label: "starting", standalone: true), keepsOpen: true) {}
-            item.working = true
-            item.selfModify = !p.home
-            return item
-        }
-    }
+    func lead(for query: String) -> [PanelItem] { list.lead(for: query) }
     func last(for query: String) -> [PanelItem] { list.last(for: query) }
 
     private var cli: String? { Self.findCLI(cliSetting) }

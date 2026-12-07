@@ -5,6 +5,19 @@ import Testing
 @Suite struct RexAgentsTests {
     let view = Data(#"{"session_id":"session:1","label":"StormySeas","windows":[{"window_id":"window:1","label":"zsh","layers":[{"blocks":[{"block_id":"block:1","creator_name":"com.superlogical.terminal"},{"block_id":"block:x","creator_name":"com.other.web"}]}]}]}"#.utf8)
 
+    @Test func startingAgentHasTheTerminalRexMade() throws {
+        let made = Data(#"{"session_id":"session:9","initial_windows":[{"window_id":"window:9","block_ids":["block:9"],"revision":1}]}"#.utf8)
+        let t = try #require(RexAgents.terminal(new: made, label: "self-modify"))
+        #expect(t.sessionID == "session:9" && t.windowID == "window:9" && t.blockID == "block:9" && t.sessionLabel == "self-modify")
+        #expect(RexAgents.terminal(new: Data(#"{"session_id":"session:9","initial_windows":[]}"#.utf8), label: "") == nil)
+        #expect(RexAgents.terminal(new: Data("no server".utf8), label: "") == nil)
+        let a = RexAgents.starting(app: "claude", task: "fix it", cwd: "/Users/me/p", in: t, id: 3)
+        #expect(a.terminal == t && a.state == "working" && a.title == "fix it" && a.cwd == "/Users/me/p" && a.app == "claude")
+        let early = RexAgents.starting(app: "claude", task: "fix it", cwd: "", in: nil, id: 3)
+        #expect(early.terminal.blockID == "starting:3" && early.cwd == nil)
+        #expect(early.terminal != RexAgents.starting(app: "claude", task: "fix it", cwd: "", in: nil, id: 4).terminal)
+    }
+
     @Test func findsTerminalsAndAgents() throws {
         let t = RexAgents.terminals(view: view)
         #expect(t.map(\.blockID) == ["block:1"] && t[0].sessionLabel == "StormySeas" && t[0].windowLabel == "zsh")

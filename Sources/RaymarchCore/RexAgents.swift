@@ -83,6 +83,21 @@ public enum RexAgents {
         return nil
     }
 
+    /// The terminal `rex new --json` made, from its reply; nil when the reply names none.
+    public static func terminal(new: Data, label: String) -> Terminal? {
+        guard let v = try? JSONSerialization.jsonObject(with: new) as? [String: Any], let session = v["session_id"] as? String,
+              let w = (v["initial_windows"] as? [[String: Any]])?.first, let window = w["window_id"] as? String,
+              let block = (w["block_ids"] as? [String])?.first else { return nil }
+        return Terminal(sessionID: session, sessionLabel: label, windowID: window, windowLabel: w["label"] as? String ?? "", blockID: block)
+    }
+
+    /// An agent just asked for, as it reads until Rex reports it: at work on `task` in `cwd`. Before Rex
+    /// made its terminal (nil), it has a stand-in one that no other agent has, named by `id`.
+    public static func starting(app: String, task: String, cwd: String, in terminal: Terminal?, id: Int) -> Agent {
+        Agent(terminal: terminal ?? Terminal(sessionID: "", sessionLabel: "", windowID: "", windowLabel: "", blockID: "starting:\(id)"),
+              app: app, state: "working", cwd: cwd.isEmpty ? nil : cwd, title: task)
+    }
+
     /// Ones that need you first, then busy ones, then the rest.
     public static func rank(_ state: String) -> Int {
         switch state {

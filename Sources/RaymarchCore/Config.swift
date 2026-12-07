@@ -433,6 +433,7 @@ public struct Config {
     agents = ["claude", "codex", "gemini", "opencode", "aider", "amp", "cursor-agent", "goose", "crush"]
     cli = ""             # the rex command; empty = find it on the PATH or inside Rex.app
     refresh = 2          # seconds between updates while the list is open
+    starting_refresh = 0.4 # the same while an agent Raymarch started is not yet at work in Rex; its row shows at once
     in_root = true       # agents are rows at the top of the root search (only working ones until you type), in place of rex:agents
     colors = true        # an agent's terminal shows in its own colors and styles; false = plain text
 
