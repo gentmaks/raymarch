@@ -335,6 +335,7 @@ public struct Config {
     "brew:uninstall" = "trash"
     "brew:upgrade" = "arrow.triangle.2.circlepath"
     "system_settings:search" = "gearshape.2"
+    "menu_bar:search" = "menubar.rectangle"
     "screenshot:screen" = "display"
     "screenshot:area" = "rectangle.dashed"
     "screenshot:ocr" = "text.viewfinder"
@@ -462,6 +463,15 @@ public struct Config {
     in_search = true     # also show the best matches in the main search, after apps and commands
     max_results = 3      # how many the main search shows
     min_length = 2       # characters typed before the main search shows any
+
+    # Menu bar: menu_bar:search lists every menu item of the app in front, as File › Save, with its
+    # shortcut; type to search them and Enter chooses the item, as a click on it would. With the launcher
+    # open, the app is the one that was in front before it. Needs Accessibility permission.
+    [extensions.menu_bar]
+    enabled = false
+    apple_menu = false   # also list the items of the Apple menu
+    disabled = false     # also list items that are greyed out; choosing one does nothing
+    placeholder = "search {app} menus"   # {app} = the name of the app
 
     # Screenshots to the clipboard: screenshot:screen (every display), screenshot:area (drag a region)
     # and screenshot:ocr (drag a region, copy its text). Needs Screen Recording permission.
