@@ -744,6 +744,8 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         var wanted: [RowContent] = []
         wanted.reserveCapacity(shown)
         let ownKindLimit = ((a.width - a.padding * 2) * 0.55).rounded()
+        // A long folder of an agent does not take the row from the titles.
+        kindColumn = min(kindColumn, ownKindLimit)
         for i in 0..<shown {
             let item = results[offset + i]
             var content = RowContent(title: item.title, keys: item.shortcut ?? [], busy: item.busy)

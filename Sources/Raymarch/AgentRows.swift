@@ -21,7 +21,7 @@ enum AgentRows {
                      openInApp: (title: String, run: () -> Void), action: @escaping () -> Void) -> PanelItem {
         var item = PanelItem(title: finished.map { "Finished: \($0) · look at it?" } ?? title, iconPath: nil,
                              symbol: finished == nil ? symbol(status) : "bell.badge", image: HarnessLogo.image(for: harness),
-                             kind: dir.isEmpty ? nil : ItemKind(label: dir, standalone: true), keepsOpen: true, action: action)
+                             kind: dir.isEmpty ? nil : ItemKind(label: dir), keepsOpen: true, action: action)
         item.working = finished == nil && isWorking(status)
         item.selfModify = selfModify
         item.finishedAgent = finished != nil
