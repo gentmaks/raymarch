@@ -9,10 +9,14 @@ import RaymarchCore
 /// While a record hotkey is held, cancel_key (Escape) stops and discards the recording, and copy_key (C)
 /// stops, transcribes and only copies the text.
 /// transcribe:history lists past transcriptions; transcribe:paste_last pastes the newest one.
+/// raymarch-transcribe fetches its models the first time. Until they are ready nothing records: a record
+/// command opens transcribe:models, which lists each model and how far its download is. A row at the top
+/// of the root search and the menu bar (menu_bar_progress) show the progress too.
 @MainActor
 final class TranscribeExtension: LauncherExtension {
     static let id = "transcribe"
     private static let modeName = "transcribe"
+    private static let modelsModeName = "transcribe-models"
 
     private let host: ExtensionHost
     private var cli = "", placeholder = "", device = "", soundDevice = ""
@@ -62,6 +66,15 @@ final class TranscribeExtension: LauncherExtension {
     private var serverArgs: [String] = []
     /// Why the last recording failed, shown at the top of the root search until the panel closes.
     private var failure: String?
+    /// The models as raymarch-transcribe last gave them; empty before it has (an older one never does).
+    private var models: [Transcripts.Model] = []
+    /// A model on its way: nothing records until it is ready.
+    private var waiting: Transcripts.Model? { models.first(where: \.busy) }
+    /// The download's progress in the menu bar while there is one (menu_bar_progress).
+    private var menuBarProgress = true
+    private var statusItem: NSStatusItem?
+    /// When a record command last opened transcribe:models instead; a held hotkey repeats.
+    private var refusedAt: CFTimeInterval = 0
 
     private enum History { case loading, loaded([Transcript]), failed(String) }
     private var history = History.loading
@@ -87,6 +100,8 @@ final class TranscribeExtension: LauncherExtension {
         removeFillers = try s.bool("remove_fillers")
         cancelKey = try Self.key(s.string("cancel_key"))
         copyKey = try Self.key(s.string("copy_key"))
+        menuBarProgress = try s.bool("menu_bar_progress")
+        updateStatusItem()
         if sounds { for name in Self.soundNames { _ = NSSound(named: name) } }   // loaded now, not on the first press
         if let exe = executable, [exe] + serveArgs != serverArgs { stopServer() }
         if server != nil, vocabularyChanged { sendVocabulary() }   // no restart: the models stay loaded
@@ -109,6 +124,7 @@ final class TranscribeExtension: LauncherExtension {
         stopServer()
         recording = .idle
         halo.hide(now: true)
+        updateStatusItem()
     }
 
     func panelDidClose() { failure = nil }
@@ -117,7 +133,8 @@ final class TranscribeExtension: LauncherExtension {
         [Command(id: "record", title: "record", keepsOpen: keepOpen, release: { [unowned self] in release() }) { [unowned self] in toggle() },
          Command(id: "record_send", title: "record_send", keepsOpen: keepOpen, release: { [unowned self] in release() }) { [unowned self] in toggle(submit: true) },
          Command(id: "history", title: "history") { [unowned self] in openHistory() },
-         Command(id: "paste_last", title: "paste_last") { [unowned self] in pasteLast() }]
+         Command(id: "paste_last", title: "paste_last") { [unowned self] in pasteLast() },
+         Command(id: "models", title: "models") { [unowned self] in host.present(modelsMode, "") }]
     }
 
     /// raymarch-transcribe: the configured path, else ~/.local/bin, /opt/homebrew/bin or /usr/local/bin.
@@ -302,6 +319,9 @@ final class TranscribeExtension: LauncherExtension {
                 server = nil
                 serverInput = nil
                 serverArgs = []
+                // It stopped in the middle of a download: say so, and Enter in transcribe:models tries again.
+                models = models.map { var m = $0; if m.busy { m.state = "failed" }; return m }
+                modelsChanged()
                 if recording != .idle { fail("raymarch-transcribe stopped") }
             }
         }
@@ -322,6 +342,8 @@ final class TranscribeExtension: LauncherExtension {
         server = nil
         serverInput = nil
         serverArgs = []
+        // Not at launch, when there is no panel yet to refresh.
+        if !models.isEmpty { models = []; modelsChanged() }
     }
 
     private func send(_ command: String) -> Bool {
@@ -332,6 +354,7 @@ final class TranscribeExtension: LauncherExtension {
     private func start() {
         guard executable != nil else { fail(Self.missing); return }
         startServer()
+        guard waiting == nil else { refuse(); return }
         guard send("start") else { fail("could not start raymarch-transcribe"); return }
         failure = nil
         copyOnly = false
@@ -352,8 +375,64 @@ final class TranscribeExtension: LauncherExtension {
         savedClipboard = paste && !copyOnly ? (pb.changeCount, Self.snapshot(pb)) : nil
     }
 
+    /// A model is not ready: no recording, no hexagon. Shows the models and their progress instead.
+    private func refuse() {
+        let now = CACurrentMediaTime()
+        guard now - refusedAt > 1 else { return }
+        refusedAt = now
+        play("Basso")
+        host.show(modelsMode, "")
+    }
+
+    private func modelsChanged() {
+        updateStatusItem()
+        host.refresh("apps")
+        host.refresh(Self.modelsModeName)
+    }
+
+    private func updateStatusItem() {
+        guard menuBarProgress, let text = Transcripts.progress(models) else {
+            if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+            statusItem = nil
+            return
+        }
+        let item = statusItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = item
+        if let button = item.button {
+            if button.image == nil {
+                button.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: "Transcription models")
+                button.imagePosition = .imageLeading
+                button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            }
+            button.title = " " + text
+            button.toolTip = "Raymarch: transcription models"
+        }
+        let lines = ["Raymarch transcription models"] + models.map { "\($0.name): \($0.status)" }
+        let menu = item.menu ?? NSMenu()
+        item.menu = menu
+        menu.autoenablesItems = false
+        while menu.items.count > lines.count { menu.removeItem(at: menu.items.count - 1) }
+        for (i, line) in lines.enumerated() {
+            if i < menu.items.count { menu.items[i].title = line; continue }
+            let entry = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+            entry.isEnabled = false
+            menu.addItem(entry)
+        }
+    }
+
     private func handle(_ e: Transcripts.ServerEvent) {
         switch e.event {
+        case "models":
+            guard let list = e.models, list != models else { return }
+            models = list
+            // A download began after the key went down (a vocabulary was just set): give the recording up.
+            if waiting != nil, recording == .starting || recording == .recording {
+                _ = send("cancel")
+                unsentAt = nil
+                recording = .idle
+                refuse()
+            }
+            modelsChanged()
         case "live":
             guard recording != .idle else { return }   // cancelled before the microphone was live
             if recording == .starting { recording = .recording; host.refresh("apps") }
@@ -428,9 +507,18 @@ final class TranscribeExtension: LauncherExtension {
     }
 
     /// While recording or transcribing, a row at the top of the root search says so; Enter stops.
+    /// A model on its way has a row there too, with its progress; Enter lists the models.
     func lead(for query: String) -> [PanelItem] {
         guard query.isEmpty else { return [] }
         let kind = ItemKind(label: "Transcribe", standalone: true)
+        return models.filter(\.busy).map { m in
+            PanelItem(title: m.progressTitle, iconPath: nil, kind: kind, keepsOpen: true, working: true) { [unowned self] in
+                host.show(modelsMode, "")
+            }
+        } + state(kind)
+    }
+
+    private func state(_ kind: ItemKind) -> [PanelItem] {
         switch recording {
         // The microphone is live ~40 ms after start: show recording at once, not a spinner.
         case .starting, .recording:
@@ -442,6 +530,43 @@ final class TranscribeExtension: LauncherExtension {
             guard let failure else { return [] }
             return [PanelItem(title: failure, iconPath: nil, symbol: "xmark.octagon", kind: kind, keepsOpen: true) {}]
         }
+    }
+
+    // MARK: Models
+
+    private static func symbol(_ m: Transcripts.Model) -> String {
+        switch m.state {
+        case "installed": return "checkmark.circle"
+        case "downloading", "preparing": return "arrow.down.circle"
+        case "failed": return "xmark.octagon"
+        default: return m.needed ? "arrow.down.circle.dotted" : "circle.dashed"
+        }
+    }
+
+    /// Each model and where it is. Enter starts raymarch-transcribe again if it stopped, which tries a failed download again.
+    private var modelsMode: PanelMode {
+        PanelMode(name: Self.modelsModeName, placeholder: "transcription models", search: { [unowned self] _ in
+            let restart: () -> Void = { [unowned self] in
+                guard server == nil else { return }
+                startServer()
+                host.refresh(Self.modelsModeName)
+            }
+            guard executable != nil else {
+                return PanelResults([PanelItem(title: Self.missing, iconPath: nil, symbol: "xmark.octagon", keepsOpen: true) {}])
+            }
+            guard !models.isEmpty else {
+                let title = server == nil ? "raymarch-transcribe is not running: Enter starts it"
+                    : "No model list yet: needs raymarch-transcribe 0.2.0 or later"
+                return PanelResults([PanelItem(title: title, iconPath: nil, symbol: "questionmark.circle", keepsOpen: true, action: restart)])
+            }
+            return PanelResults(models.map { m in
+                let title = m.state == "failed" && server == nil ? m.name + ": Enter tries again" : m.name
+                return PanelItem(title: title, iconPath: nil, symbol: Self.symbol(m), kind: ItemKind(label: m.status, standalone: true),
+                                 keepsOpen: true, working: m.busy, action: restart)
+            })
+        }, onClose: { [unowned self] in
+            host.root("")
+        })
     }
 
     // MARK: History

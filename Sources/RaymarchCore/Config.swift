@@ -359,6 +359,7 @@ public struct Config {
     "transcribe:record_send" = "return"
     "transcribe:history" = "text.quote"
     "transcribe:paste_last" = "doc.on.clipboard"
+    "transcribe:models" = "arrow.down.circle"
     "taildrop:send" = "paperplane"
     "taildrop:receive" = "tray.and.arrow.down"
     "taildrop:clipboard" = "doc.on.clipboard"
@@ -533,6 +534,10 @@ public struct Config {
     # stops, transcribes and only copies the text: no paste, and the text stays on the clipboard.
     # transcribe:history lists past transcriptions; Enter pastes one. transcribe:paste_last (⌥⌘V)
     # pastes the newest.
+    # The models (Parakeet TDT 0.6B v3, 460 MB; Parakeet CTC 110M, 100 MB, only with a vocabulary) are
+    # fetched the first time. Until they are ready nothing records: a record command opens
+    # transcribe:models instead, which lists each model and how far its download is; a row at the top of
+    # the root search and the menu bar show the progress too. Needs raymarch-transcribe 0.2.0 or later.
     [extensions.transcribe]
     enabled = false
     cli = ""             # raymarch-transcribe; empty = ~/.local/bin, /opt/homebrew/bin or /usr/local/bin
@@ -551,6 +556,7 @@ public struct Config {
     remove_fillers = true  # remove um, uh, er, ah, hmm and mm, with their comma or full stop; false keeps them
     cancel_key = "escape"  # while a record hotkey is held: stop and discard the recording; "" = none
     copy_key = "c"         # while a record hotkey is held: stop, transcribe and only copy the text, no paste; "" = none
+    menu_bar_progress = true  # while a model downloads, show its progress in the menu bar; its menu lists the models
 
     # Shortcuts that open apps outside Raymarch are shown next to the app as key caps, so you learn them.
     # They are reminders only: Raymarch never registers them.

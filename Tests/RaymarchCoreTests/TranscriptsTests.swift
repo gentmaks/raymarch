@@ -25,6 +25,24 @@ import Testing
         #expect(Transcripts.event(Data("junk".utf8)) == nil)
     }
 
+    @Test func readsModels() throws {
+        let e = try #require(Transcripts.event(Data(#"{"event":"models","models":[{"id":"speech","megabytes":460,"name":"Parakeet TDT 0.6B v3","needed":true,"percent":42,"state":"downloading"},{"id":"vocabulary","megabytes":100,"name":"Parakeet CTC 110M","needed":false,"state":"missing"}]}"#.utf8)))
+        let models = try #require(e.models)
+        #expect(models[0].busy && models[0].status == "downloading 42% of 460 MB")
+        #expect(models[0].progressTitle == "Downloading Parakeet TDT 0.6B v3: 42% of 460 MB")
+        #expect(!models[1].busy && models[1].status == "not needed: no vocabulary")
+        #expect(Transcripts.progress(models) == "42%")
+        var m = models[0]
+        m.state = "preparing"
+        #expect(m.busy && m.progressTitle == "Preparing Parakeet TDT 0.6B v3, first time only" && Transcripts.progress([m]) == "…")
+        m.state = "installed"
+        #expect(!m.busy && m.status == "installed" && Transcripts.progress([m]) == nil)
+        m.state = "missing"
+        #expect(m.status == "not installed 460 MB")
+        // A model downloading that is not needed does not hold recording back.
+        #expect(!Transcripts.Model(id: "v", name: "V", needed: false, state: "downloading").busy)
+    }
+
     @Test func formatsDurations() {
         #expect(Transcripts.duration(4.4) == "4 s")
         #expect(Transcripts.duration(65) == "1 min 5 s")
@@ -35,7 +53,8 @@ import Testing
         #expect(!t.enabled)
         #expect(try t.string("cli") == "" && t.bool("paste") && t.bool("sounds") && t.string("device") == "builtin")
         #expect(try t.strings("vocabulary").isEmpty)
-        #expect(try t.bool("remove_fillers"))
+        #expect(try t.bool("remove_fillers") && t.bool("menu_bar_progress"))
+        #expect(Config.standard.commandSymbols["transcribe:models"] == "arrow.down.circle")
         #expect(try KeyCombo(parsing: t.string("cancel_key")).keyCode == 53 && KeyCombo(parsing: t.string("copy_key")).keyCode == 8)
         #expect(Config.standard.commandSymbols["transcribe:record"] == "mic")
         #expect(Config.standard.commandHotkeys["transcribe:record"]?.isFunctionKey == true)

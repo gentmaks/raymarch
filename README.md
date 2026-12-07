@@ -51,3 +51,7 @@ brew install sylvanfranklin/raymarch/raymarch-transcribe
 
 `[extensions.transcribe]` runs it. `transcribe:toggle` starts and stops recording, then pastes the
 text; `transcribe:history` lists past transcriptions.
+
+The models (460 MB, and 100 MB more with a vocabulary) are fetched the first time. Until they are ready
+nothing records: a record command opens `transcribe:models`, which lists each model and its download
+progress. A row at the top of the search and the menu bar show the progress too.
