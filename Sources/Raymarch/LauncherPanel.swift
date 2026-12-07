@@ -750,6 +750,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             content.working = item.working
             content.selfModify = item.selfModify
             content.finishedAgent = item.finishedAgent
+            content.blockedAgent = item.blockedAgent
             if a.showIcons, let badge = item.shortcutBadge, content.keys.count > 0 {
                 content.badge = IconCache.shared.icon(for: badge, points: style.caps.capHeight, scale: scale, space: space)
             }

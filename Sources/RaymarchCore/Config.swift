@@ -61,6 +61,8 @@ public struct Config {
         public var selfModify: RGBA
         /// Title of a finished agent (self_modify, home_agent) leading the root search until opened.
         public var finishedAgent: RGBA
+        /// Title of an agent that is blocked: it waits for you.
+        public var blockedAgent: RGBA
         public var selection: RGBA
         public var border: RGBA
         public var borderWidth: Double
@@ -219,6 +221,7 @@ public struct Config {
     working = "#dbbc7f"  # title and spinner of a coding agent that is working (rex, herdr)
     self_modify = "#d699b6" # the same for an agent raymarch:self_modify started
     finished_agent = "#7fbbb3" # a finished self_modify or home_agent agent, at the top until you open it
+    blocked_agent = "#e67e80" # an agent that is blocked: it waits for you
     selection = "#4d4c43"
     border = "#343f44"
     border_width = 1
@@ -591,6 +594,7 @@ public struct Config {
             working: try color("working"),
             selfModify: try color("self_modify"),
             finishedAgent: try color("finished_agent"),
+            blockedAgent: try color("blocked_agent"),
             selection: try color("selection"),
             border: try color("border"),
             borderWidth: try num("border_width"),

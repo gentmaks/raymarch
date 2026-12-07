@@ -25,6 +25,7 @@ enum AgentRows {
         item.working = finished == nil && isWorking(status)
         item.selfModify = selfModify
         item.finishedAgent = finished != nil
+        item.blockedAgent = finished == nil && status == "blocked"
         item.openInApp = openInApp
         return item
     }

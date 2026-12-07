@@ -75,9 +75,11 @@ struct RowContent: Equatable {
     var selfModify = false
     /// Title in the finished_agent color.
     var finishedAgent = false
+    /// Title in the blocked_agent color.
+    var blockedAgent = false
 
     static func == (a: RowContent, b: RowContent) -> Bool {
-        a.image === b.image && a.working == b.working && a.selfModify == b.selfModify && a.finishedAgent == b.finishedAgent && a.badge === b.badge && a.kindWidth == b.kindWidth && a.kindAccent == b.kindAccent && a.busy == b.busy
+        a.image === b.image && a.working == b.working && a.selfModify == b.selfModify && a.finishedAgent == b.finishedAgent && a.blockedAgent == b.blockedAgent && a.badge === b.badge && a.kindWidth == b.kindWidth && a.kindAccent == b.kindAccent && a.busy == b.busy
             && a.title == b.title && a.kind == b.kind && a.keys == b.keys
     }
 }
@@ -86,7 +88,7 @@ struct RowContent: Equatable {
 final class RowStyle {
     let rowHeight: CGFloat, pad: CGFloat, iconSize: CGFloat
     let lines = LineCache()
-    let title: Int, kind: Int, kindAccent: Int, working: Int, selfModify: Int, finished: Int
+    let title: Int, kind: Int, kindAccent: Int, working: Int, selfModify: Int, finished: Int, blocked: Int
     let workingColor: CGColor, selfModifyColor: CGColor
     /// Side of the working ring, the size Herdr draws it beside its text.
     let ringSize: CGFloat
@@ -109,6 +111,7 @@ final class RowStyle {
         selfModify = lines.addStyle(font: font, color: NSColor(a.selfModify))
         selfModifyColor = NSColor(a.selfModify).cgColor
         finished = lines.addStyle(font: font, color: NSColor(a.finishedAgent))
+        blocked = lines.addStyle(font: font, color: NSColor(a.blockedAgent))
         ringSize = (a.fontSize * 0.75).rounded()
         titleBaseline = Self.baseline(font, lineHeight: titleHeight, in: a.rowHeight)
         kindBaseline = Self.baseline(kindFont, lineHeight: LauncherPanel.lineHeight(kindFont), in: a.rowHeight)
@@ -240,7 +243,7 @@ final class RowView: NSView {
             }
         }
         // A label keeps 2pt clear on each side of its text.
-        let title = style.lines.line(c.title, style: c.finishedAgent ? style.finished : c.selfModify ? style.selfModify : c.working ? style.working : style.title, fitting: max(0, titleRight - l.titleX - 4))
+        let title = style.lines.line(c.title, style: c.finishedAgent ? style.finished : c.blockedAgent ? style.blocked : c.selfModify ? style.selfModify : c.working ? style.working : style.title, fitting: max(0, titleRight - l.titleX - 4))
         l.title = title.line
         // Patches start and end on whole pixels, so the same pixels come out wherever a patch is put.
         l.rightX = max(0, (l.rightX * scale).rounded(.down) / scale - 1)
