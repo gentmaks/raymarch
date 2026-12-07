@@ -29,6 +29,12 @@ import Testing
         #expect(try Config.parse("[icon]\nstyle = \"eye_dark\"").icon.style == .eyeDark)
     }
 
+    @Test func eyeRecordingColor() throws {
+        #expect(Config.standard.appearance.eyeRecording == (try RGBA(hex: "#ff3b30")))
+        let c = try Config.parse("[appearance]\neye = false\neye_recording = \"\"")
+        #expect(!c.appearance.eye && c.appearance.eyeRecording == nil)
+    }
+
     @Test func rejectsUnknownStyle() {
         #expect(throws: ConfigError.self) { try Config.parse("[icon]\nstyle = \"blob\"") }
     }

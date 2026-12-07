@@ -3,11 +3,18 @@ import AppKit
 /// The eye at the right of the search bar, after the Raymarch logo. It has three parts that move apart
 /// from each other: the lid (the almond outline) stays in place, the iris turns toward the mouse pointer, and
 /// the pupil goes further the same way, so it slides inside the iris. One color: the lid's line and the iris
-/// are in it, and the pupil is a hole in the iris.
+/// are in it, and the pupil is a hole in the iris. While transcribe records and transcribes (`busy`), the
+/// color is appearance.eye_recording and the eye glows in it.
 @MainActor
 final class EyeView: NSView {
     /// Width of the eye for a height of 1.
     static let aspect: CGFloat = 2.4
+    /// Transcribe records or transcribes; set by TranscribeExtension.
+    static var busy = false {
+        didSet { if busy != oldValue { NotificationCenter.default.post(name: busyChanged, object: nil) } }
+    }
+    private static let busyChanged = Notification.Name("EyeView.busyChanged")
+    private var color = NSColor.gray, hole = NSColor.black, recording: NSColor?
 
     private let lid = CAShapeLayer()
     /// Holds the iris and the pupil, clipped to the lid's shape.
@@ -28,17 +35,45 @@ final class EyeView: NSView {
         ball.addSublayer(pupil)
         layer?.addSublayer(ball)
         layer?.addSublayer(lid)
+        layer?.masksToBounds = false
+        NotificationCenter.default.addObserver(self, selector: #selector(paint), name: Self.busyChanged, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
     /// `color` draws the lid's line and the iris; `hole` (the background) fills the pupil.
-    func style(color: NSColor, hole: NSColor) {
+    /// `recording` replaces `color` while transcribe is busy, with a glow; nil = no change.
+    func style(color: NSColor, hole: NSColor, recording: NSColor?) {
+        self.color = color
+        self.hole = hole
+        self.recording = recording
+        paint()
+    }
+
+    @objc private func paint() {
+        let glow = Self.busy ? recording : nil, c = (glow ?? color).cgColor
         lid.fillColor = nil
-        lid.strokeColor = color.cgColor
+        lid.strokeColor = c
         lid.lineJoin = .round
-        iris.fillColor = color.cgColor
+        iris.fillColor = c
         pupil.fillColor = hole.cgColor
+        guard let layer else { return }
+        layer.shadowColor = c
+        layer.shadowOffset = .zero
+        layer.shadowRadius = max(3, bounds.height * 0.3)
+        layer.shadowOpacity = glow == nil ? 0 : 1
+        layer.removeAnimation(forKey: "glow")
+        if glow != nil {
+            // The glow breathes while the recording goes on.
+            let pulse = CABasicAnimation(keyPath: "shadowOpacity")
+            pulse.fromValue = 1
+            pulse.toValue = 0.45
+            pulse.duration = 0.8
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            layer.add(pulse, forKey: "glow")
+        }
     }
 
     /// Follows the pointer while on; the panel turns it off when it closes.

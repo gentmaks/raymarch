@@ -26,7 +26,7 @@ final class TranscribeExtension: LauncherExtension {
     /// pasting: the text is here and on its way into the app; the hexagon stays until the keys are out.
     private enum Recording { case idle, starting, recording, transcribing, pasting }
     private var recording = Recording.idle {
-        didSet { updateHalo(); watchHyper(); if (oldValue == .idle) != (recording == .idle) { BusyMarker.set(recording != .idle) } }
+        didSet { updateHalo(); watchHyper(); EyeView.busy = recording != .idle; if (oldValue == .idle) != (recording == .idle) { BusyMarker.set(recording != .idle) } }
     }
     /// While recording, pressing Hyper (⌃⌥⇧⌘) turns it into record_send and letting go turns it back,
     /// so Hyper can come after F5. Polled: a held Carbon hotkey sees no modifier changes.
