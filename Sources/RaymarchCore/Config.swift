@@ -70,6 +70,8 @@ public struct Config {
         /// Liquid glass behind the window, tinted with background; NSVisualEffectView blur before macOS 26.
         public var glass: Bool
         public var showIcons: Bool
+        /// An eye at the right of the search bar; its iris and pupil follow the mouse pointer, and it blinks.
+        public var eye: Bool
         /// The bar along the bottom showing the actions shortcut and messages.
         public var footer: Bool
         /// An agent's terminal preview scales its text so the widest line fills the preview, up to fontSize.
@@ -228,6 +230,7 @@ public struct Config {
     corner_radius = 12
     glass = false        # liquid glass behind the window, tinted with background (blur before macOS 26)
     show_icons = true
+    eye = true           # an eye at the right of the search bar: iris and pupil follow the mouse pointer, the lid blinks
     footer = true        # bar along the bottom: messages and the actions shortcut
     terminal_fit = true  # agent terminal previews scale text to fill their width, up to font_size; false = fixed small text
     actions_menu = "right" # corner the actions and hotkey popups open in: left or right
@@ -601,6 +604,7 @@ public struct Config {
             cornerRadius: try num("corner_radius"),
             glass: try get("appearance", "glass", \.bool),
             showIcons: try get("appearance", "show_icons", \.bool),
+            eye: try get("appearance", "eye", \.bool),
             footer: try get("appearance", "footer", \.bool),
             terminalFit: try get("appearance", "terminal_fit", \.bool),
             actionsMenu: try { () throws -> String in

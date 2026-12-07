@@ -64,6 +64,8 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
     /// Drawn behind the empty field instead of its own placeholder, which AppKit lays out with the
     /// default font's line metrics and so clips the top of larger fonts.
     private let placeholder = NSTextField(labelWithString: "")
+    /// At the right of the search bar with appearance.eye on.
+    private let eye = EyeView()
     private var rows: [RowView] = []
     private var style: RowStyle!
     /// Sits behind the selected row. Moving the selection moves this and draws nothing.
@@ -268,7 +270,17 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         setPlaceholder()
         root.addSubview(field)
         let pad = a.padding
-        field.frame = NSRect(x: pad * 1.5, y: headerInset, width: a.width - pad * 3, height: fieldHeight)
+        var fieldWidth = a.width - pad * 3
+        eye.removeFromSuperview()
+        if a.eye {
+            let eh = (fieldHeight * 1.1).rounded(), ew = (eh * EyeView.aspect).rounded()
+            eye.frame = NSRect(x: a.width - pad * 1.5 - ew, y: ((headerHeight - eh) / 2).rounded(), width: ew, height: eh)
+            eye.style(lid: NSColor(a.accent), iris: NSColor(a.background).withAlphaComponent(1), pupil: NSColor(a.foreground))
+            root.addSubview(eye)
+            fieldWidth -= ew + pad
+        }
+        eye.setActive(a.eye && isVisible)
+        field.frame = NSRect(x: pad * 1.5, y: headerInset, width: fieldWidth, height: fieldHeight)
         placeholder.frame = field.frame.insetBy(dx: 2, dy: 0)
 
         // The footer's height decides how many rows fit, so it is measured first.
@@ -948,6 +960,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
             watchApps(true)
         }
         makeKeyAndOrderFront(nil)
+        eye.setActive(config.appearance.eye)
         // Raymarch becomes the frontmost app while the panel is open. Dictation apps such as Hex send
         // their paste (⌘V) to the frontmost app, which would otherwise be the one behind the panel.
         // Closing hands focus back to that app.
@@ -1003,6 +1016,7 @@ final class LauncherPanel: NSPanel, NSTextFieldDelegate, NSWindowDelegate {
         overlay = .none
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
+        eye.setActive(false)
         orderOut(nil)
         if wasVisible && restoreFocus, let app = previousApp { refocus(app) }
         previousApp = nil
