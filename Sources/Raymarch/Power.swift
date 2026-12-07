@@ -2,19 +2,17 @@ import AppKit
 
 /// Sleeps, restarts or shuts down the Mac.
 enum Power {
-    /// Sleeps the display and system once every key is let go. Sleep takes a few seconds to settle
-    /// (Karabiner alone holds it up for three), and a key released in that time is user activity that
-    /// wakes the Mac straight back up, so a hotkey or Enter that asked for sleep would undo it.
+    /// Sleeps the Mac as Apple menu > Sleep does, once every key is let go: loginwindow turns the display off
+    /// at once and then sleeps the system. `pmset sleepnow` left the display on for the seconds sleep takes to
+    /// settle (Karabiner alone holds it up for three), and a touch of the keyboard or trackpad in that time woke
+    /// the Mac straight back up. A key released after the request is such a touch, so the request waits for it.
     static func sleep() {
         Task { @MainActor in
             let start = Date()
-            while keysDown, Date().timeIntervalSince(start) < 10 { try? await Task.sleep(for: .milliseconds(50)) }
-            // A moment more for the key-up events to pass through Karabiner and the system.
-            try? await Task.sleep(for: .milliseconds(600))
-            let task = Process()
-            task.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
-            task.arguments = ["sleepnow"]
-            do { try task.run() } catch { NSLog("raymarch: sleep failed: \(error)") }
+            while keysDown, Date().timeIntervalSince(start) < 10 { try? await Task.sleep(for: .milliseconds(20)) }
+            // A moment more for the key-up events to pass through the system.
+            try? await Task.sleep(for: .milliseconds(150))
+            send("slep")
         }
     }
 
