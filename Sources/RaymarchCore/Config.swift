@@ -70,7 +70,7 @@ public struct Config {
         /// Liquid glass behind the window, tinted with background; NSVisualEffectView blur before macOS 26.
         public var glass: Bool
         public var showIcons: Bool
-        /// An eye at the right of the search bar; its iris and pupil follow the mouse pointer, and it blinks.
+        /// An eye at the right of the search bar, in the dimmed color; its iris and pupil follow the mouse pointer.
         public var eye: Bool
         /// The bar along the bottom showing the actions shortcut and messages.
         public var footer: Bool
@@ -125,9 +125,12 @@ public struct Config {
         public var placeholder: String
     }
 
-    /// The app icon, drawn from a geometric template when the bundle is built.
+    /// The app icon, drawn from a geometric template or a picture when the bundle is built.
     public struct Icon: Equatable {
-        public enum Style: String, CaseIterable { case trace, march, orbit, rings, prism, grid, chevron, sphere }
+        public enum Style: String, CaseIterable { case trace, march, orbit, rings, prism, grid, chevron, sphere
+            /// Pictures (assets/icons). They have their own colors and shape.
+            case eyeLight = "eye_light", eyeGreen = "eye_green", eyeDark = "eye_dark"
+        }
         public enum Shape: String, CaseIterable { case squircle, circle, square }
         public var style: Style
         public var shape: Shape
@@ -230,7 +233,7 @@ public struct Config {
     corner_radius = 12
     glass = false        # liquid glass behind the window, tinted with background (blur before macOS 26)
     show_icons = true
-    eye = true           # an eye at the right of the search bar: iris and pupil follow the mouse pointer, the lid blinks
+    eye = true           # an eye at the right of the search bar, in dimmed: iris and pupil follow the mouse pointer
     footer = true        # bar along the bottom: messages and the actions shortcut
     terminal_fit = true  # agent terminal previews scale text to fill their width, up to font_size; false = fixed small text
     actions_menu = "right" # corner the actions and hotkey popups open in: left or right
@@ -288,11 +291,13 @@ public struct Config {
     max_items = 50
     placeholder = "search colors"
 
-    # The app icon shown in Finder, Spotlight and the launcher: a simple geometric figure.
+    # The app icon shown in Finder, Spotlight and the launcher: a simple geometric figure or a picture.
     # It is drawn into the bundle when the app is built, so run make install after changing it.
     # Preview it with: raymarch --icon icon.png (or --icon-sheet sheet.png for every style).
     [icon]
-    style = "trace"      # trace, march, orbit, rings, prism, grid, chevron or sphere
+    # style: trace, march, orbit, rings, prism, grid, chevron or sphere are figures.
+    # eye_light, eye_green and eye_dark are pictures: shape and the colors do not apply to them.
+    style = "trace"
     shape = "squircle"   # squircle, circle or square
     background = ""      # empty = appearance.background
     foreground = ""      # empty = appearance.foreground

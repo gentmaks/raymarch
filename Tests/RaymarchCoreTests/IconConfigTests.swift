@@ -25,6 +25,10 @@ import Testing
         #expect(c.icon.foreground == (try RGBA(hex: "#ffffff")))
     }
 
+    @Test func parsesPictureStyle() throws {
+        #expect(try Config.parse("[icon]\nstyle = \"eye_dark\"").icon.style == .eyeDark)
+    }
+
     @Test func rejectsUnknownStyle() {
         #expect(throws: ConfigError.self) { try Config.parse("[icon]\nstyle = \"blob\"") }
     }

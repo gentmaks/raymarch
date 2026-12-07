@@ -8,7 +8,9 @@ DEST_DIR=${INSTALL_DIR:-$HOME/Applications}
 DEST="$DEST_DIR/Raymarch.app"
 STAGE=.build/stage
 
-APP=$(scripts/bundle.sh "$STAGE" | tail -n 1)
+# Stop here when the build fails: the installed copy stays in place and stays running.
+BUILT=$(scripts/bundle.sh "$STAGE") || { echo "$BUILT" >&2; echo "install: the build failed; the installed copy is unchanged" >&2; exit 1; }
+APP=$(echo "$BUILT" | tail -n 1)
 mkdir -p "$DEST_DIR"
 
 # Wait while the running copy is recording or transcribing (it leaves its PID in BUSY), so a

@@ -15,6 +15,11 @@ enum AppIcon {
         // macOS icons sit on an 824pt plate inside the 1024 canvas.
         let inset = s * 100 / 1024
         let body = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
+        if let art = art(icon.style) {
+            ctx.interpolationQuality = .high
+            ctx.draw(art, in: body)
+            return ctx.makeImage()!
+        }
         let plate: CGPath
         switch icon.shape {
         case .squircle: plate = CGPath(roundedRect: body, cornerWidth: body.width * 0.225, cornerHeight: body.width * 0.225, transform: nil)
@@ -32,6 +37,13 @@ enum AppIcon {
         ctx.setLineJoin(.round)
         Figure(ctx: ctx, fg: cg(icon.foreground), accent: cg(icon.accent), bg: cg(icon.background)).draw(icon.style)
         return ctx.makeImage()!
+    }
+
+    /// The picture of a picture style; nil for a drawn figure.
+    private static func art(_ style: Config.Icon.Style) -> CGImage? {
+        guard let text = IconArt.png[style.rawValue], let data = Data(base64Encoded: text),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
     static func writePNG(_ image: CGImage, to url: URL) throws {
@@ -85,6 +97,7 @@ private struct Figure {
         case .grid: grid()
         case .chevron: chevron()
         case .sphere: sphere()
+        case .eyeLight, .eyeGreen, .eyeDark: break   // pictures, drawn by AppIcon.image
         }
     }
 
